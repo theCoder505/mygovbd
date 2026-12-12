@@ -1,0 +1,77 @@
+@import url("https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap");
+
+
+body {
+  font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, "Noto Sans",
+    "SolaimanLipiNormal", "SolaimanLipiNormal", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
+    "Noto Color Emoji" !important;
+  min-height: 100vh;
+    
+}
+.container{
+      width: 100%;
+
+      margin: auto;
+  }
+
+.information-table{
+    border-collapse: collapse;
+   
+}
+.information-table>tbody>tr>td>p{
+    margin: 0;
+}
+.information-table>tbody>tr>td>h3, h4{
+    margin: 0;
+}
+table{
+    font-size:14px;
+}
+.information-table>tbody>tr>td{
+    border: 2px solid #dddddd;
+    border-style:dashed;
+}
+td, th {
+    border: 1px solid #dddddd;
+    text-align: left;
+    padding: 3px;
+   
+    border-style:dashed;
+}
+.logo-area{
+    display: flex;
+    align-items: center;
+}
+.qr-code{
+    width: 200px;
+    margin: auto;
+    padding-bottom: 1rem;
+   
+}
+
+.covid-19{
+    text-align: center;
+}
+.down-table{
+    width: 39%;
+    margin: auto;
+}
+.footer-section{
+    display: flex;
+    justify-content: space-between;
+}
+.footer-section-left{
+    flex: 1;
+    text-align: center;
+    margin-right: 10px;
+}
+.footer-section-right{
+    flex: 1;
+    text-align: center;
+    margin-left: 10px;
+
+}
+.footer-table{
+    width: 100%;
+    color: white;
+}

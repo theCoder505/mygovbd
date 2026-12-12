@@ -1,0 +1,125 @@
+<?php
+
+use App\Models\Information;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\PdfController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\InformationController;
+use App\Http\Controllers\ConversationController;
+use Illuminate\Support\Facades\Artisan;
+
+
+
+Route::domain('apostille.mygovbd.ink')
+    ->get('application-details/{certificate_no}', [\App\Http\Controllers\ApostilleController::class, 'publicShow'])
+    ->name('apostille.public');
+
+Route::get('/storage-link', function () {
+    Artisan::call('storage:link');
+
+    return response()->json([
+        'success' => true,
+        'message' => Artisan::output(),
+    ]);
+});
+Route::get('apostille/{apostille}/pdf', [\App\Http\Controllers\ApostilleController::class, 'pdf'])->name('apostille.pdf');
+Route::group(['middleware' => 'auth'], function () {
+    Route::get('/', function () {
+        return view('dashboard');
+    });
+    Route::get('check', function () {
+
+
+
+
+        $pdf = new \Mpdf\Mpdf(['mode' => 'utf-8', 'default_font' => 'solaimanlipi', 'format' => [210, 300]]);
+        $html = '<p>Hello World,আমার সোনার ম্যাট্রিক্স আব্দুস সাত্তার</p>';
+        // \View::make('surokkha.pdf-generated')->with(['data'=>$data]);
+        // $html->render();
+
+        $pdf->WriteHTML($html);
+
+
+        $pdf->Output('test.pdf', 'D');
+    });
+    Route::resource('user', UserController::class)->only(['index', 'store']);
+    Route::post('hospital', [UserController::class, 'store_hospital'])->name('hospital.store');
+
+    Route::post('vaccine', [UserController::class, 'store_vaccine'])->name('vaccine.store');
+    Route::resource('information', InformationController::class)->except(['index', 'show', 'destroy']);
+    Route::get('information/{uid?}', [InformationController::class, 'index'])->name('information.index');
+    Route::get('informations', [InformationController::class, 'all_information'])->name('all_information');
+    Route::get('users', [UserController::class, 'all_users'])->name('all-users');
+    Route::get('user-delete/{id}', [UserController::class, 'user_delete'])->name('user-delete');
+    Route::get('info-delete/{id}', [InformationController::class, 'delete'])->name('info-delete');
+
+    Route::resource('apostille', \App\Http\Controllers\ApostilleController::class);
+
+    // Run pending Laravel migrations from the authenticated admin account only.
+    Route::get('/run-migration', function () {
+        abort_unless(auth()->check() && (int) auth()->user()->role === 1, 403);
+
+        Artisan::call('migrate', ['--force' => true]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Migration command completed.',
+            'output' => Artisan::output(),
+        ]);
+    })->name('run-migration');
+
+    Route::get('police-clearance/{id}/pdf', [\App\Http\Controllers\PoliceClearanceController::class, 'pdf'])->name('police-clearance.pdf');
+    Route::patch('police-clearance/{id}/toggle-status', [\App\Http\Controllers\PoliceClearanceController::class, 'toggleStatus'])->name('police-clearance.toggle-status');
+    Route::resource('police-clearance', \App\Http\Controllers\PoliceClearanceController::class);
+
+    Route::get('change-password', [UserController::class, 'change_password'])->name('change-password.index');
+    Route::post('change-password', [UserController::class, 'store_password'])->name('change-password.store');
+
+    Route::get('user-change-password/{id}', [UserController::class, 'user_change_password'])->name('change-password.user');
+    Route::post('user-change-password/{id}', [UserController::class, 'store_user_password'])->name('change-user-password.store');
+
+    Route::get('conversation', [ConversationController::class, 'conversation'])->name('conversation.admin.index');
+    Route::get('conversation/user/{id}', [ConversationController::class, 'conversation_for_user'])->name('conversation.user');
+    Route::post('conversation', [ConversationController::class, 'conversation_store'])->name('conversation.admin.store');
+
+    // provide credit
+    Route::post('add-amount', [HomeController::class, 'add_amount'])->name('add-amount');
+    Route::post('set-dose-date1', [HomeController::class, 'set_dose_date_1'])->name('set_dose_date_1');
+    Route::post('set-dose-date2', [HomeController::class, 'set_dose_date_2'])->name('set_dose_date_2');
+    Route::post('set-dose-date3', [HomeController::class, 'set_dose_date_3'])->name('set_dose_date_3');
+
+
+    Route::get('/recharge-acount', [\App\Http\Controllers\HomeController::class, 'recharge'])->name('recharge');
+
+    Route::get('/bkash/payment', [App\Http\Controllers\BkashTokenizePaymentController::class, 'index']);
+    Route::post('/bkash/create-payment', [App\Http\Controllers\BkashTokenizePaymentController::class, 'createPayment'])->name('bkash-create-payment');
+    Route::get('/bkash/callback', [App\Http\Controllers\BkashTokenizePaymentController::class, 'callBack'])->name('bkash-callBack');
+
+    // //search payment
+    // Route::get('/bkash/search/{trxID}', [App\Http\Controllers\BkashTokenizePaymentController::class,'searchTnx'])->name('bkash-serach');
+
+    // //refund payment routes
+    // Route::get('/bkash/refund', [App\Http\Controllers\BkashTokenizePaymentController::class,'refund'])->name('bkash-refund');
+    // Route::get('/bkash/refund/status', [App\Http\Controllers\BkashTokenizePaymentController::class,'refundStatus'])->name('bkash-refund-status');
+
+
+
+    Route::get('/setting', [\App\Http\Controllers\HomeController::class, 'setting'])->name('setting');
+    Route::post('/setting-troe', [\App\Http\Controllers\HomeController::class, 'setting_store'])->name('setting.store');
+});
+
+Route::get('help', [ConversationController::class, 'index'])->name('conversation.index');
+Route::post('help', [ConversationController::class, 'store'])->name('conversation.store');
+
+
+
+
+Route::get('download/{id}', [PdfController::class, 'download'])->name('download_pdf');
+Route::get('certificate-download/{id}', [PdfController::class, 'download'])->name('certificate.download');
+Route::get('pdf/{id}', [PdfController::class, 'print'])->name('print');
+Route::get('verify/online/{id}', [InformationController::class, 'verify_online'])->name('verify_online');
+Auth::routes(['password.confirm' => false, 'password.email' => false, 'password.request' => false, 'password.reset' => false, 'password.update' => false, 'register' => true]);
+
+Route::domain('pcc-police.govbd.live')->get('police-clearance/verify/{certificateId}', [\App\Http\Controllers\PoliceClearanceController::class, 'verify'])->name('police-clearance.verify');
