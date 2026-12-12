@@ -31,7 +31,7 @@ class ApostilleController extends Controller
             })
             ->latest()
             ->paginate(10)
-            ->withQueryString();
+            ->appends($request->query());
 
         return view('apostille.index', compact('apostilles', 'search', 'status'));
     }
