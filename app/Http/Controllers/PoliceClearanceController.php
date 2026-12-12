@@ -7,7 +7,6 @@ use App\Models\PoliceClearance;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class PoliceClearanceController extends Controller
 {
@@ -170,7 +169,7 @@ if (auth()->user()->role != 1) {
         return [
             'record' => $record,
             'pdf' => $pdf,
-            'qrCodeBase64' => base64_encode(QrCode::format('png')->size(150)->generate($verifyUrl)),
+            'qrCodeBase64' => generate_qr_code_base64($verifyUrl, 150),
         ];
     }
 

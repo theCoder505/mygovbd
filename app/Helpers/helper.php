@@ -44,6 +44,79 @@ if(!function_exists('able_to_work')){
     }
 }
 
+if (!function_exists('generate_qr_code_base64')) {
+    /**
+     * Generate a base64-encoded PNG QR code, falling back to GD when imagick is unavailable.
+     */
+    function generate_qr_code_base64(string $content, int $size = 150): string
+    {
+        if (extension_loaded('imagick')) {
+            return base64_encode(
+                \SimpleSoftwareIO\QrCode\Facades\QrCode::format('png')
+                    ->size($size)
+                    ->generate($content)
+            );
+        }
+
+        if (!extension_loaded('gd')) {
+            throw new \RuntimeException('Either the imagick or gd PHP extension is required to generate PNG QR codes.');
+        }
+
+        $qrCode = \BaconQrCode\Encoder\Encoder::encode(
+            $content,
+            \BaconQrCode\Common\ErrorCorrectionLevel::L(),
+            'UTF-8'
+        );
+        $matrix = $qrCode->getMatrix();
+        $matrixWidth = $matrix->getWidth();
+        $matrixHeight = $matrix->getHeight();
+
+        $margin = 1;
+        $totalModules = $matrixWidth + ($margin * 2);
+        $moduleSize = max(1, (int) floor($size / $totalModules));
+        $canvasSize = max($size, $totalModules * $moduleSize);
+
+        $image = imagecreatetruecolor($canvasSize, $canvasSize);
+        $white = imagecolorallocate($image, 255, 255, 255);
+        $black = imagecolorallocate($image, 0, 0, 0);
+        imagefilledrectangle($image, 0, 0, $canvasSize - 1, $canvasSize - 1, $white);
+
+        $offsetX = (int) floor(($canvasSize - ($matrixWidth * $moduleSize)) / 2);
+        $offsetY = (int) floor(($canvasSize - ($matrixHeight * $moduleSize)) / 2);
+
+        for ($y = 0; $y < $matrixHeight; $y++) {
+            for ($x = 0; $x < $matrixWidth; $x++) {
+                if ($matrix->get($x, $y) === 1) {
+                    $x1 = $offsetX + ($x * $moduleSize);
+                    $y1 = $offsetY + ($y * $moduleSize);
+                    imagefilledrectangle(
+                        $image,
+                        $x1,
+                        $y1,
+                        $x1 + $moduleSize - 1,
+                        $y1 + $moduleSize - 1,
+                        $black
+                    );
+                }
+            }
+        }
+
+        if ($canvasSize !== $size) {
+            $resized = imagecreatetruecolor($size, $size);
+            imagecopyresized($resized, $image, 0, 0, 0, 0, $size, $size, $canvasSize, $canvasSize);
+            imagedestroy($image);
+            $image = $resized;
+        }
+
+        ob_start();
+        imagepng($image);
+        $pngData = ob_get_clean();
+        imagedestroy($image);
+
+        return base64_encode($pngData);
+    }
+}
+
 
 
 

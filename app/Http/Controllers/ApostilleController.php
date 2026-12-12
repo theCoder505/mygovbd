@@ -219,7 +219,7 @@ class ApostilleController extends Controller
 
         $qrCodeBase64 = null;
         if ($apostille->is_generate_qr) {
-            $qrCodeBase64 = base64_encode(\SimpleSoftwareIO\QrCode\Facades\QrCode::format('png')->size(150)->generate($publicVerificationUrl));
+            $qrCodeBase64 = generate_qr_code_base64($publicVerificationUrl, 150);
         }
 
         return view('apostille.show', compact('apostille', 'qrCodeBase64', 'publicVerificationUrl'));
@@ -234,7 +234,7 @@ class ApostilleController extends Controller
 
         $publicVerificationUrl = route('apostille.public', $apostille->certificate_no);
 
-        $qrCodeBase64 = base64_encode(\SimpleSoftwareIO\QrCode\Facades\QrCode::format('png')->size(150)->generate($publicVerificationUrl));
+        $qrCodeBase64 = generate_qr_code_base64($publicVerificationUrl, 150);
 
         return view('apostille.public', compact('apostille', 'qrCodeBase64', 'publicVerificationUrl'));
     }
@@ -243,7 +243,7 @@ class ApostilleController extends Controller
         $apostille->load('documents');
 
         $qrUrl = route('apostille.public', $apostille->certificate_no);
-        $qrCodeBase64 = base64_encode(\SimpleSoftwareIO\QrCode\Facades\QrCode::format('png')->size(150)->generate($qrUrl));
+        $qrCodeBase64 = generate_qr_code_base64($qrUrl, 150);
 
         // mPDF Config & Custom Font Settings
         $defaultConfig = (new \Mpdf\Config\ConfigVariables())->getDefaults();
