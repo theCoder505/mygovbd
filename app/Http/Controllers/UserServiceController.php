@@ -1,0 +1,260 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Order;
+use App\Models\Service;
+use App\Models\ServiceField;
+use App\Models\ServiceSubmission;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+
+class UserServiceController extends Controller
+{
+    public function show(Service $service)
+    {
+        $service->load('fields');
+
+        $submissions = ServiceSubmission::where('service_id', $service->id)
+            ->where('user_id', auth()->id())
+            ->latest()
+            ->paginate(10);
+
+        $walletBalance = total_amount();
+
+        return view('services.show', compact('service', 'submissions', 'walletBalance'));
+    }
+
+    public function submit(Request $request, Service $service)
+    {
+        if ((int) auth()->user()->role === 1) {
+            return redirect()
+                ->route('services.show', $service->slug)
+                ->with('error', 'Administrators cannot submit service forms. Only regular users can apply.');
+        }
+
+        if (! $service->is_active) {
+            return redirect()
+                ->route('services.show', $service->slug)
+                ->with('error', 'This service is currently disabled by the administrator.');
+        }
+
+        $service->load('fields');
+
+        $this->validateDynamicSubmission($request, $service);
+
+        $chargeAmount = (float) $service->price;
+
+        if ($chargeAmount > 0 && total_amount() < $chargeAmount) {
+            return back()
+                ->withInput()
+                ->with('error', 'Your wallet balance is insufficient (' . number_format(total_amount(), 2) . ' TK). Required: ' . number_format($chargeAmount, 2) . ' TK. Please recharge your account.');
+        }
+
+        $storedFiles = [];
+
+        try {
+            $submission = DB::transaction(function () use ($request, $service, $chargeAmount, &$storedFiles) {
+                // Lock user row to prevent concurrent submissions overdrafting the wallet
+                User::where('id', auth()->id())->lockForUpdate()->first();
+
+                $currentBalance = total_amount();
+                if ($chargeAmount > 0 && $currentBalance < $chargeAmount) {
+                    throw new \RuntimeException('INSUFFICIENT_BALANCE');
+                }
+
+                $order = null;
+                if ($chargeAmount > 0) {
+                    $order = Order::create([
+                        'user_id' => auth()->id(),
+                        'amount' => $chargeAmount,
+                    ]);
+                }
+
+                $formData = [];
+                $submittedValues = $request->input('fields', []);
+
+                foreach ($service->fields as $field) {
+                    $key = $field->field_key;
+                    $entry = [
+                        'field_id' => $field->id,
+                        'field_key' => $key,
+                        'label' => $field->label,
+                        'type' => $field->type,
+                        'value' => null,
+                    ];
+
+                    if (in_array($field->type, ['image', 'file'], true)) {
+                        if ($request->hasFile("fields.{$key}")) {
+                            $file = $request->file("fields.{$key}");
+                            $path = $file->store("service-submissions/{$service->id}", 'public');
+                            $storedFiles[] = $path;
+
+                            $entry['value'] = $path;
+                            $entry['original_name'] = $file->getClientOriginalName();
+                            $entry['extension'] = strtolower($file->getClientOriginalExtension());
+                            $entry['mime_type'] = $file->getClientMimeType();
+                        }
+                    } elseif ($field->type === 'checkbox') {
+                        $entry['value'] = array_values((array) ($submittedValues[$key] ?? []));
+                    } else {
+                        $entry['value'] = $submittedValues[$key] ?? null;
+                    }
+
+                    $formData[] = $entry;
+                }
+
+                return ServiceSubmission::create([
+                    'service_id' => $service->id,
+                    'user_id' => auth()->id(),
+                    'order_id' => $order?->id,
+                    'amount_charged' => $chargeAmount,
+                    'form_data' => $formData,
+                    'status' => 'Pending',
+                ]);
+            });
+
+            return redirect()
+                ->route('services.show', $service->slug)
+                ->with('success', "Application #{$submission->id} submitted successfully!");
+        } catch (\RuntimeException $e) {
+            foreach ($storedFiles as $path) {
+                if (Storage::disk('public')->exists($path)) {
+                    Storage::disk('public')->delete($path);
+                }
+            }
+
+            if ($e->getMessage() === 'INSUFFICIENT_BALANCE') {
+                return back()
+                    ->withInput()
+                    ->with('error', 'Your wallet balance is low. Please recharge your account.');
+            }
+
+            throw $e;
+        } catch (\Throwable $e) {
+            foreach ($storedFiles as $path) {
+                if (Storage::disk('public')->exists($path)) {
+                    Storage::disk('public')->delete($path);
+                }
+            }
+
+            throw $e;
+        }
+    }
+
+    private function validateDynamicSubmission(Request $request, Service $service): void
+    {
+        $rules = [];
+        $attributes = [];
+        $messages = [];
+
+        foreach ($service->fields as $field) {
+            $inputPath = "fields.{$field->field_key}";
+            $attributes[$inputPath] = $field->label;
+            $reqRule = $field->is_required ? 'required' : 'nullable';
+
+            switch ($field->type) {
+                case 'number':
+                    $rules[$inputPath] = [$reqRule, 'numeric'];
+                    break;
+
+                case 'date':
+                    $rules[$inputPath] = [$reqRule, 'date'];
+                    break;
+
+                case 'textarea':
+                    $rules[$inputPath] = [$reqRule, 'string', 'max:5000'];
+                    break;
+
+                case 'select':
+                case 'radio':
+                    $options = $field->options ?? [];
+                    $rules[$inputPath] = [$reqRule, Rule::in($options)];
+                    break;
+
+                case 'checkbox':
+                    $options = $field->options ?? [];
+                    $rules[$inputPath] = $field->is_required ? ['required', 'array', 'min:1'] : ['nullable', 'array'];
+                    $rules["{$inputPath}.*"] = [Rule::in($options)];
+                    $attributes["{$inputPath}.*"] = $field->label;
+                    break;
+
+                case 'image':
+                    $rules[$inputPath] = [$reqRule, 'file', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:5120'];
+                    $messages["{$inputPath}.max"] = "{$field->label} must not exceed 5MB.";
+                    break;
+
+                case 'file':
+                    $allowedExtensions = $field->allowedExtensions();
+                    $allowedLabels = $field->allowedFileLabels();
+                    $rules[$inputPath] = [
+                        $reqRule,
+                        'file',
+                        'max:5120',
+                        function ($attribute, $value, $fail) use ($field, $allowedExtensions, $allowedLabels) {
+                            if (! $value) {
+                                return;
+                            }
+                            $ext = strtolower($value->getClientOriginalExtension());
+                            if (! in_array($ext, $allowedExtensions, true)) {
+                                $fail("{$field->label} must be one of the allowed file types: {$allowedLabels}.");
+                                return;
+                            }
+
+                            $allowedTypes = $field->allowed_file_types ?? [];
+                            $isImageExt = in_array($ext, ServiceField::FILE_TYPE_SPECS['image']['extensions'], true);
+                            if ($isImageExt && in_array('image', $allowedTypes, true)) {
+                                if (@getimagesize($value->getRealPath()) === false) {
+                                    $fail("{$field->label} must be a valid image file.");
+                                }
+                            }
+                        },
+                    ];
+                    $messages["{$inputPath}.max"] = "{$field->label} must not exceed 5MB.";
+                    break;
+
+                case 'text':
+                default:
+                    $rules[$inputPath] = [$reqRule, 'string', 'max:1000'];
+                    break;
+            }
+        }
+
+        Validator::make($request->all(), $rules, $messages, $attributes)->validate();
+    }
+
+    public function media(string $path)
+    {
+        $cleanPath = ltrim(str_replace('\\', '/', $path), '/');
+        if ($cleanPath === '' || str_contains($cleanPath, '..')) {
+            abort(404);
+        }
+
+        $isServiceAsset = str_starts_with($cleanPath, 'services/');
+        $isSubmissionAsset = str_starts_with($cleanPath, 'service-submissions/') || str_starts_with($cleanPath, 'service-results/');
+
+        if (! $isServiceAsset && ! $isSubmissionAsset) {
+            abort(404);
+        }
+
+        if ($isSubmissionAsset && (int) auth()->user()->role !== 1) {
+            $ownsFile = ServiceSubmission::where('user_id', auth()->id())
+                ->where(function ($q) use ($cleanPath) {
+                    $q->where('result_file_path', $cleanPath)
+                        ->orWhere('form_data', 'like', '%' . str_replace('/', '\\/', $cleanPath) . '%')
+                        ->orWhere('form_data', 'like', '%' . $cleanPath . '%');
+                })
+                ->exists();
+
+            abort_unless($ownsFile, 403);
+        }
+
+        abort_unless(Storage::disk('public')->exists($cleanPath), 404);
+
+        return Storage::disk('public')->response($cleanPath);
+    }
+}

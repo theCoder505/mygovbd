@@ -117,6 +117,19 @@ if (!function_exists('generate_qr_code_base64')) {
     }
 }
 
+if (!function_exists('service_media_url')) {
+    function service_media_url(?string $path): ?string
+    {
+        if (!$path) {
+            return null;
+        }
+
+        $normalized = ltrim(str_replace('\\', '/', $path), '/');
+
+        return route('service.media', ['path' => $normalized]);
+    }
+}
+
 
 
 

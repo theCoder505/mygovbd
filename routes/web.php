@@ -108,6 +108,30 @@ Route::group(['middleware' => 'auth'], function () {
 
     Route::get('/setting', [\App\Http\Controllers\HomeController::class, 'setting'])->name('setting');
     Route::post('/setting-troe', [\App\Http\Controllers\HomeController::class, 'setting_store'])->name('setting.store');
+
+    // Dynamic Services (Admin)
+    Route::prefix('admin/services')->name('admin.services.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\ServiceController::class, 'index'])->name('index');
+        Route::get('/create', [\App\Http\Controllers\Admin\ServiceController::class, 'create'])->name('create');
+        Route::post('/', [\App\Http\Controllers\Admin\ServiceController::class, 'store'])->name('store');
+        Route::post('/toggle-all', [\App\Http\Controllers\Admin\ServiceController::class, 'toggleAll'])->name('toggle-all');
+        Route::get('/{service}/edit', [\App\Http\Controllers\Admin\ServiceController::class, 'edit'])->name('edit');
+        Route::put('/{service}', [\App\Http\Controllers\Admin\ServiceController::class, 'update'])->name('update');
+        Route::patch('/{service}/toggle-status', [\App\Http\Controllers\Admin\ServiceController::class, 'toggleStatus'])->name('toggle-status');
+        Route::delete('/{service}', [\App\Http\Controllers\Admin\ServiceController::class, 'destroy'])->name('destroy');
+
+        Route::get('/{service}/submissions', [\App\Http\Controllers\Admin\ServiceController::class, 'submissions'])->name('submissions');
+        Route::get('/{service}/submissions/{submission}', [\App\Http\Controllers\Admin\ServiceController::class, 'showSubmission'])->name('submissions.show');
+        Route::put('/{service}/submissions/{submission}', [\App\Http\Controllers\Admin\ServiceController::class, 'updateSubmission'])->name('submissions.update');
+        Route::delete('/{service}/submissions/{submission}', [\App\Http\Controllers\Admin\ServiceController::class, 'destroySubmission'])->name('submissions.destroy');
+    });
+
+    // Dynamic Services (User)
+    Route::get('/service-media/{path}', [\App\Http\Controllers\UserServiceController::class, 'media'])
+        ->where('path', '.*')
+        ->name('service.media');
+    Route::get('/services/{service:slug}', [\App\Http\Controllers\UserServiceController::class, 'show'])->name('services.show');
+    Route::post('/services/{service:slug}', [\App\Http\Controllers\UserServiceController::class, 'submit'])->name('services.submit');
 });
 
 Route::get('help', [ConversationController::class, 'index'])->name('conversation.index');

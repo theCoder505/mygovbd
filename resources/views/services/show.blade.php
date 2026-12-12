@@ -1,0 +1,555 @@
+@extends('layouts.app')
+
+@section('page-title', $service->name . ' - ')
+
+@section('css')
+<style>
+    .form-control option {
+        background: #191E3A;
+        color: #ffffff;
+    }
+    .form-control {
+        color: #e2e8f0;
+    }
+    .form-control::placeholder {
+        color: #8a94ad;
+    }
+    .table-dark-custom td, .table-dark-custom th {
+        border-color: rgba(255, 255, 255, 0.1) !important;
+        vertical-align: middle !important;
+    }
+    .image-preview-box {
+        display: none;
+        margin-top: 10px;
+        padding: 10px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px dashed rgba(255, 255, 255, 0.25);
+    }
+    .image-preview-box img {
+        max-width: 220px;
+        max-height: 180px;
+        border-radius: 6px;
+        object-fit: contain;
+        display: block;
+        margin-bottom: 6px;
+    }
+</style>
+@endsection
+
+@section('main-content')
+@php
+    $isAdmin = (int) auth()->user()->role === 1;
+    $price = (float) $service->price;
+    $hasEnoughBalance = $isAdmin || $price <= 0 || $walletBalance >= $price;
+@endphp
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center" style="gap: 16px;">
+            <div class="d-flex align-items-center" style="gap: 14px;">
+                @if ($service->icon_path)
+                    <img src="{{ asset('storage/' . $service->icon_path) }}"
+                         alt="{{ $service->name }}"
+                         style="width: 56px; height: 56px; object-fit: cover; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);">
+                @else
+                    <span class="d-inline-flex align-items-center justify-content-center rounded"
+                          style="width: 56px; height: 56px; background: rgba(89,105,255,0.2); color: #8ea0ff; font-size: 24px;">
+                        <i class="fa fa-concierge-bell"></i>
+                    </span>
+                @endif
+                <div>
+                    <h3 class="mb-1 text-white">{{ $service->name }}</h3>
+                    @if ($service->tagline)
+                        <p class="text-muted mb-0">{{ $service->tagline }}</p>
+                    @endif
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center" style="gap: 10px;">
+                <div class="px-3 py-2 rounded" style="background: rgba(89,105,255,0.16); border: 1px solid rgba(89,105,255,0.35);">
+                    <div class="small text-muted">Service Fee</div>
+                    <div class="font-weight-bold text-white">
+                        {{ $price > 0 ? number_format($price, 2) . ' TK' : 'Free' }}
+                    </div>
+                </div>
+                @if (!$isAdmin)
+                    <div class="px-3 py-2 rounded" style="background: rgba(46,197,81,0.14); border: 1px solid rgba(46,197,81,0.35);">
+                        <div class="small text-muted">Your Wallet Balance</div>
+                        <div class="font-weight-bold {{ $hasEnoughBalance ? 'text-success' : 'text-danger' }}">
+                            {{ number_format($walletBalance, 2) }} TK
+                        </div>
+                    </div>
+                @endif
+                @if ($isAdmin)
+                    <a href="{{ route('admin.services.submissions', $service->id) }}" class="btn btn-outline-info btn-sm">
+                        <i class="fa fa-inbox mr-1"></i> Admin Results
+                    </a>
+                @endif
+            </div>
+        </div>
+
+        @if ($service->description)
+            <div class="mt-3 p-3 rounded" style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);">
+                <div class="text-light" style="white-space: pre-wrap;">{{ $service->description }}</div>
+            </div>
+        @endif
+    </div>
+</div>
+
+@if (session('success'))
+    <div class="alert alert-success">{{ session('success') }}</div>
+@endif
+@if (session('error'))
+    <div class="alert alert-danger">{{ session('error') }}</div>
+@endif
+
+@if (!$service->is_active)
+    <div class="alert alert-warning">
+        <i class="fa fa-ban mr-1"></i>
+        <strong>Service Disabled:</strong> This service is currently disabled by the administrator. New applications cannot be submitted at this time.
+    </div>
+@else
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+            <h4 class="mb-0 text-white"><i class="fa fa-edit mr-2"></i>Application Form</h4>
+            @if (!$isAdmin && $price > 0)
+                <span class="badge badge-info px-2 py-1">{{ number_format($price, 2) }} TK will be deducted from wallet</span>
+            @endif
+        </div>
+        <div class="card-body p-4">
+            @if (!$hasEnoughBalance)
+                <div class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center" style="gap: 10px;">
+                    <div>
+                        <strong>Insufficient Wallet Balance:</strong> You need <strong>{{ number_format($price, 2) }} TK</strong>, but your current balance is <strong>{{ number_format($walletBalance, 2) }} TK</strong>.
+                    </div>
+                    <a href="{{ route('recharge') }}" class="btn btn-sm btn-warning font-weight-bold">
+                        <i class="fa fa-plus-circle mr-1"></i> Recharge Account
+                    </a>
+                </div>
+            @endif
+
+            @if ($errors->any())
+                <div class="alert alert-danger">
+                    <strong>Please fix the following errors:</strong>
+                    <ul class="mb-0 mt-1">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            <form action="{{ route('services.submit', $service->slug) }}" method="POST" enctype="multipart/form-data">
+                @csrf
+                <div class="row">
+                    @foreach ($service->fields as $field)
+                        @php
+                            $key = $field->field_key;
+                            $inputName = "fields[{$key}]";
+                            $errorKey = "fields.{$key}";
+                            $oldVal = old("fields.{$key}");
+                            $colClass = in_array($field->type, ['textarea', 'radio', 'checkbox'], true) ? 'col-md-12' : 'col-md-6';
+                        @endphp
+
+                        <div class="{{ $colClass }} mb-3">
+                            <label class="form-label text-light font-weight-bold">
+                                {{ $field->label }}
+                                @if ($field->is_required)
+                                    <span class="text-danger">*</span>
+                                @endif
+                            </label>
+
+                            @if ($field->type === 'text')
+                                <input type="text"
+                                       name="{{ $inputName }}"
+                                       class="form-control @error($errorKey) is-invalid @enderror"
+                                       value="{{ is_string($oldVal) ? $oldVal : '' }}"
+                                       placeholder="{{ $field->placeholder }}"
+                                       {{ $field->is_required ? 'required' : '' }}>
+
+                            @elseif ($field->type === 'number')
+                                <input type="number"
+                                       step="any"
+                                       name="{{ $inputName }}"
+                                       class="form-control @error($errorKey) is-invalid @enderror"
+                                       value="{{ is_string($oldVal) || is_numeric($oldVal) ? $oldVal : '' }}"
+                                       placeholder="{{ $field->placeholder }}"
+                                       {{ $field->is_required ? 'required' : '' }}>
+
+                            @elseif ($field->type === 'date')
+                                <input type="date"
+                                       name="{{ $inputName }}"
+                                       class="form-control @error($errorKey) is-invalid @enderror"
+                                       value="{{ is_string($oldVal) ? $oldVal : '' }}"
+                                       {{ $field->is_required ? 'required' : '' }}>
+
+                            @elseif ($field->type === 'textarea')
+                                <textarea name="{{ $inputName }}"
+                                          rows="3"
+                                          class="form-control @error($errorKey) is-invalid @enderror"
+                                          placeholder="{{ $field->placeholder }}"
+                                          {{ $field->is_required ? 'required' : '' }}>{{ is_string($oldVal) ? $oldVal : '' }}</textarea>
+
+                            @elseif ($field->type === 'select')
+                                <select name="{{ $inputName }}"
+                                        class="form-control @error($errorKey) is-invalid @enderror"
+                                        {{ $field->is_required ? 'required' : '' }}>
+                                    <option value="">-- Select Option --</option>
+                                    @foreach ($field->options ?? [] as $opt)
+                                        <option value="{{ $opt }}" @selected($oldVal === $opt)>{{ $opt }}</option>
+                                    @endforeach
+                                </select>
+
+                            @elseif ($field->type === 'radio')
+                                <div class="p-2 rounded border border-secondary">
+                                    @foreach ($field->options ?? [] as $optIndex => $opt)
+                                        <div class="form-check form-check-inline mr-4 my-1">
+                                            <input class="form-check-input"
+                                                   type="radio"
+                                                   name="{{ $inputName }}"
+                                                   id="radio_{{ $field->id }}_{{ $optIndex }}"
+                                                   value="{{ $opt }}"
+                                                   @checked($oldVal === $opt)
+                                                   {{ $field->is_required ? 'required' : '' }}>
+                                            <label class="form-check-label text-white" for="radio_{{ $field->id }}_{{ $optIndex }}">
+                                                {{ $opt }}
+                                            </label>
+                                        </div>
+                                    @endforeach
+                                </div>
+
+                            @elseif ($field->type === 'checkbox')
+                                @php $oldChecked = is_array($oldVal) ? $oldVal : []; @endphp
+                                <div class="p-2 rounded border border-secondary">
+                                    @foreach ($field->options ?? [] as $optIndex => $opt)
+                                        <div class="form-check form-check-inline mr-4 my-1">
+                                            <input class="form-check-input"
+                                                   type="checkbox"
+                                                   name="{{ $inputName }}[]"
+                                                   id="chk_{{ $field->id }}_{{ $optIndex }}"
+                                                   value="{{ $opt }}"
+                                                   @checked(in_array($opt, $oldChecked, true))>
+                                            <label class="form-check-label text-white" for="chk_{{ $field->id }}_{{ $optIndex }}">
+                                                {{ $opt }}
+                                            </label>
+                                        </div>
+                                    @endforeach
+                                </div>
+
+                            @elseif ($field->type === 'image')
+                                <input type="file"
+                                       name="{{ $inputName }}"
+                                       id="file_input_{{ $field->id }}"
+                                       class="form-control dynamic-upload-input @error($errorKey) is-invalid @enderror"
+                                       accept="{{ $field->acceptAttribute() }}"
+                                       data-field-id="{{ $field->id }}"
+                                       data-allowed-ext="{{ implode(',', $field->allowedExtensions()) }}"
+                                       data-is-image-field="1"
+                                       {{ $field->is_required ? 'required' : '' }}>
+                                <small class="text-muted d-block mt-1">Allowed: JPG, PNG, GIF, WEBP (Max 5MB)</small>
+                                <div class="text-danger small mt-1" id="file_err_{{ $field->id }}" style="display:none;"></div>
+                                <div class="image-preview-box" id="preview_box_{{ $field->id }}">
+                                    <img id="preview_img_{{ $field->id }}" src="" alt="Preview">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <small class="text-light" id="preview_meta_{{ $field->id }}"></small>
+                                        <button type="button" class="btn btn-xs btn-outline-danger btn-sm clear-upload-btn" data-field-id="{{ $field->id }}">Clear</button>
+                                    </div>
+                                </div>
+
+                            @elseif ($field->type === 'file')
+                                <input type="file"
+                                       name="{{ $inputName }}"
+                                       id="file_input_{{ $field->id }}"
+                                       class="form-control dynamic-upload-input @error($errorKey) is-invalid @enderror"
+                                       accept="{{ $field->acceptAttribute() }}"
+                                       data-field-id="{{ $field->id }}"
+                                       data-allowed-ext="{{ implode(',', $field->allowedExtensions()) }}"
+                                       data-allowed-labels="{{ $field->allowedFileLabels() }}"
+                                       data-is-image-field="0"
+                                       {{ $field->is_required ? 'required' : '' }}>
+                                <small class="text-muted d-block mt-1">
+                                    Allowed file types: <span class="text-info">{{ $field->allowedFileLabels() }}</span> (Max 5MB)
+                                </small>
+                                <div class="text-danger small mt-1" id="file_err_{{ $field->id }}" style="display:none;"></div>
+                                <div class="image-preview-box" id="preview_box_{{ $field->id }}">
+                                    <img id="preview_img_{{ $field->id }}" src="" alt="Preview" style="display:none;">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <small class="text-light" id="preview_meta_{{ $field->id }}"></small>
+                                        <button type="button" class="btn btn-xs btn-outline-danger btn-sm clear-upload-btn" data-field-id="{{ $field->id }}">Clear</button>
+                                    </div>
+                                </div>
+                            @endif
+
+                            @error($errorKey)
+                                <div class="invalid-feedback d-block">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    @endforeach
+                </div>
+
+                <div class="mt-3 d-flex flex-wrap justify-content-between align-items-center" style="gap: 10px;">
+                    <small class="text-muted">
+                        @if ($isAdmin)
+                            Admin test mode: no wallet fee will be deducted.
+                        @elseif ($price > 0)
+                            Submitting this form will deduct <strong>{{ number_format($price, 2) }} TK</strong> from your wallet.
+                        @else
+                            This service is free of charge.
+                        @endif
+                    </small>
+                    <button type="submit"
+                            class="btn btn-primary btn-lg"
+                            {{ !$hasEnoughBalance ? 'disabled' : '' }}>
+                        <i class="fa fa-paper-plane mr-1"></i>
+                        Submit Application
+                        @if (!$isAdmin && $price > 0)
+                            ({{ number_format($price, 2) }} TK)
+                        @endif
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+@endif
+
+<!-- User's Submissions / Results List for this Service -->
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+        <h4 class="mb-0 text-white"><i class="fa fa-list-alt mr-2"></i>My Submissions &amp; Results</h4>
+        <span class="badge badge-secondary">{{ $submissions->total() }} Total</span>
+    </div>
+    <div class="card-body p-4">
+        <div class="table-responsive">
+            <table class="table table-dark-custom">
+                <thead>
+                    <tr>
+                        <th>#ID</th>
+                        <th>Submitted Data</th>
+                        <th>Fee Paid</th>
+                        <th>Status</th>
+                        <th>Admin Result / Note</th>
+                        <th>Date</th>
+                        <th>Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($submissions as $submission)
+                        <tr>
+                            <td><strong>#{{ $submission->id }}</strong></td>
+                            <td style="max-width: 280px;">
+                                @foreach (collect($submission->form_data ?? [])->take(3) as $entry)
+                                    <div class="small mb-1">
+                                        <span class="text-muted">{{ $entry['label'] ?? 'Field' }}:</span>
+                                        @if (($entry['type'] ?? '') === 'image' && !empty($entry['value']))
+                                            <a href="{{ asset('storage/' . $entry['value']) }}" target="_blank" class="ml-1">
+                                                <img src="{{ asset('storage/' . $entry['value']) }}" alt="Thumb"
+                                                     style="width: 28px; height: 28px; object-fit: cover; border-radius: 4px;">
+                                            </a>
+                                        @elseif (($entry['type'] ?? '') === 'file' && !empty($entry['value']))
+                                            <a href="{{ asset('storage/' . $entry['value']) }}" target="_blank" class="badge badge-info ml-1">
+                                                {{ $entry['original_name'] ?? 'File' }}
+                                            </a>
+                                        @elseif (is_array($entry['value'] ?? null))
+                                            <span class="text-white">{{ implode(', ', $entry['value']) ?: '-' }}</span>
+                                        @else
+                                            <span class="text-white">{{ \Illuminate\Support\Str::limit((string) ($entry['value'] ?? '-'), 40) }}</span>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </td>
+                            <td>
+                                <span class="badge badge-secondary">{{ number_format($submission->amount_charged, 2) }} TK</span>
+                            </td>
+                            <td>
+                                <span class="badge {{ $submission->statusBadgeClass() }}">{{ $submission->status }}</span>
+                            </td>
+                            <td style="max-width: 240px;">
+                                @if ($submission->admin_note)
+                                    <div class="small text-light">{{ \Illuminate\Support\Str::limit($submission->admin_note, 65) }}</div>
+                                @else
+                                    <span class="small text-muted">Awaiting review</span>
+                                @endif
+                                @if ($submission->result_file_path)
+                                    <a href="{{ asset('storage/' . $submission->result_file_path) }}"
+                                       target="_blank"
+                                       class="badge badge-success mt-1">
+                                        <i class="fa fa-download mr-1"></i>{{ $submission->result_file_name ?? 'Download Result' }}
+                                    </a>
+                                @endif
+                            </td>
+                            <td>
+                                <small class="text-light">{{ $submission->created_at->format('d M, Y h:i A') }}</small>
+                            </td>
+                            <td>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-info"
+                                        data-toggle="modal"
+                                        data-target="#userSubmissionModal{{ $submission->id }}">
+                                    <i class="fa fa-eye mr-1"></i> View
+                                </button>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                You have not submitted this service form yet.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center flex-wrap mt-3">
+            <small class="text-muted">
+                Showing {{ $submissions->firstItem() ?? 0 }} to {{ $submissions->lastItem() ?? 0 }} of {{ $submissions->total() }} results
+            </small>
+            {{ $submissions->links('pagination::bootstrap-5') }}
+        </div>
+    </div>
+</div>
+
+@foreach ($submissions as $submission)
+    <div class="modal fade" id="userSubmissionModal{{ $submission->id }}" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+            <div class="modal-content text-white border-secondary">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title text-white">
+                        {{ $service->name }} — Submission #{{ $submission->id }}
+                    </h5>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 p-2 rounded" style="background: rgba(255,255,255,0.05);">
+                        <div>
+                            <span class="badge {{ $submission->statusBadgeClass() }} mr-2">{{ $submission->status }}</span>
+                            <small class="text-muted">Submitted {{ $submission->created_at->format('d M, Y h:i A') }}</small>
+                        </div>
+                        <span class="badge badge-info">Paid: {{ number_format($submission->amount_charged, 2) }} TK</span>
+                    </div>
+
+                    @if ($submission->admin_note || $submission->result_file_path)
+                        <div class="p-3 rounded mb-3" style="background: rgba(46,197,81,0.12); border: 1px solid rgba(46,197,81,0.35);">
+                            <h6 class="text-success mb-1"><i class="fa fa-check-circle mr-1"></i>Admin Result / Remarks</h6>
+                            @if ($submission->admin_note)
+                                <p class="mb-2 text-white" style="white-space: pre-wrap;">{{ $submission->admin_note }}</p>
+                            @endif
+                            @if ($submission->result_file_path)
+                                <a href="{{ asset('storage/' . $submission->result_file_path) }}" target="_blank" class="btn btn-sm btn-success">
+                                    <i class="fa fa-download mr-1"></i> Download Result File ({{ $submission->result_file_name ?? 'Result' }})
+                                </a>
+                            @endif
+                        </div>
+                    @endif
+
+                    <h6 class="text-light mb-2">Submitted Details</h6>
+                    @foreach ($submission->form_data ?? [] as $entry)
+                        <div class="p-2 mb-2 rounded" style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);">
+                            <div class="small text-muted">{{ $entry['label'] ?? 'Field' }}</div>
+                            @if (($entry['type'] ?? '') === 'image' && !empty($entry['value']))
+                                <a href="{{ asset('storage/' . $entry['value']) }}" target="_blank">
+                                    <img src="{{ asset('storage/' . $entry['value']) }}" alt="Image"
+                                         style="max-width: 100%; max-height: 240px; border-radius: 6px; margin-top: 4px;">
+                                </a>
+                            @elseif (($entry['type'] ?? '') === 'file' && !empty($entry['value']))
+                                <a href="{{ asset('storage/' . $entry['value']) }}" target="_blank" class="btn btn-sm btn-outline-info mt-1">
+                                    <i class="fa fa-file mr-1"></i> {{ $entry['original_name'] ?? 'Open File' }}
+                                </a>
+                            @elseif (is_array($entry['value'] ?? null))
+                                <div class="text-white">{{ implode(', ', $entry['value']) ?: '-' }}</div>
+                            @else
+                                <div class="text-white" style="white-space: pre-wrap;">{{ ($entry['value'] ?? '') !== '' ? $entry['value'] : '-' }}</div>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+@endforeach
+@endsection
+
+@section('javascript')
+<script>
+(function () {
+    const maxBytes = 5 * 1024 * 1024; // 5MB
+
+    document.querySelectorAll('.dynamic-upload-input').forEach(function (input) {
+        input.addEventListener('change', function () {
+            const fieldId = this.dataset.fieldId;
+            const allowedExts = (this.dataset.allowedExt || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+            const allowedLabels = this.dataset.allowedLabels || 'JPG, PNG, GIF, WEBP';
+            const errEl = document.getElementById('file_err_' + fieldId);
+            const boxEl = document.getElementById('preview_box_' + fieldId);
+            const imgEl = document.getElementById('preview_img_' + fieldId);
+            const metaEl = document.getElementById('preview_meta_' + fieldId);
+
+            errEl.style.display = 'none';
+            errEl.textContent = '';
+
+            const file = this.files && this.files[0];
+            if (!file) {
+                boxEl.style.display = 'none';
+                return;
+            }
+
+            if (file.size > maxBytes) {
+                errEl.textContent = 'File size must not exceed 5MB.';
+                errEl.style.display = 'block';
+                this.value = '';
+                boxEl.style.display = 'none';
+                return;
+            }
+
+            const ext = file.name.split('.').pop().toLowerCase();
+            if (allowedExts.length > 0 && !allowedExts.includes(ext)) {
+                errEl.textContent = 'Invalid file type. Allowed: ' + allowedLabels;
+                errEl.style.display = 'block';
+                this.value = '';
+                boxEl.style.display = 'none';
+                return;
+            }
+
+            const sizeText = file.size >= 1024 * 1024
+                ? (file.size / (1024 * 1024)).toFixed(2) + ' MB'
+                : (file.size / 1024).toFixed(1) + ' KB';
+
+            metaEl.textContent = file.name + ' (' + sizeText + ')';
+            boxEl.style.display = 'block';
+
+            if (file.type && file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    imgEl.src = e.target.result;
+                    imgEl.style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            } else {
+                imgEl.src = '';
+                imgEl.style.display = 'none';
+            }
+        });
+    });
+
+    document.querySelectorAll('.clear-upload-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const fieldId = this.dataset.fieldId;
+            const input = document.getElementById('file_input_' + fieldId);
+            const boxEl = document.getElementById('preview_box_' + fieldId);
+            const imgEl = document.getElementById('preview_img_' + fieldId);
+            const errEl = document.getElementById('file_err_' + fieldId);
+            if (input) input.value = '';
+            if (imgEl) imgEl.src = '';
+            if (boxEl) boxEl.style.display = 'none';
+            if (errEl) errEl.style.display = 'none';
+        });
+    });
+})();
+</script>
+@endsection

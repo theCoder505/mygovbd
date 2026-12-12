@@ -1,0 +1,512 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Service;
+use App\Models\ServiceField;
+use App\Models\ServiceSubmission;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+class ServiceController extends Controller
+{
+    private function ensureAdmin(): void
+    {
+        abort_unless(auth()->check() && (int) auth()->user()->role === 1, 403, 'Unauthorized');
+    }
+
+    public function index(Request $request)
+    {
+        $this->ensureAdmin();
+
+        $search = trim((string) $request->input('search'));
+        $status = $request->input('status');
+
+        $services = Service::withCount([
+            'fields',
+            'submissions',
+            'submissions as pending_submissions_count' => fn ($q) => $q->where('status', 'Pending'),
+        ])
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('name', 'like', "%{$search}%")
+                        ->orWhere('tagline', 'like', "%{$search}%");
+                });
+            })
+            ->when($status === 'active', fn ($q) => $q->where('is_active', true))
+            ->when($status === 'disabled', fn ($q) => $q->where('is_active', false))
+            ->latest()
+            ->paginate(12)
+            ->withQueryString();
+
+        $totalServices = Service::count();
+        $activeServices = Service::where('is_active', true)->count();
+
+        return view('admin.services.index', compact(
+            'services',
+            'search',
+            'status',
+            'totalServices',
+            'activeServices'
+        ));
+    }
+
+    public function create()
+    {
+        $this->ensureAdmin();
+
+        return view('admin.services.create', [
+            'fieldTypes' => ServiceField::TYPES,
+            'fileTypeSpecs' => ServiceField::FILE_TYPE_SPECS,
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $this->ensureAdmin();
+
+        $validated = $this->validateServicePayload($request);
+        $uploadedIconPath = null;
+
+        try {
+            if ($request->hasFile('icon')) {
+                $uploadedIconPath = $request->file('icon')->store('services/icons', 'public');
+            }
+
+            $service = DB::transaction(function () use ($validated, $uploadedIconPath) {
+                $service = Service::create([
+                    'name' => $validated['name'],
+                    'slug' => Service::generateUniqueSlug($validated['name']),
+                    'tagline' => $validated['tagline'] ?? null,
+                    'description' => $validated['description'] ?? null,
+                    'notification' => $validated['notification'] ?? null,
+                    'icon_path' => $uploadedIconPath,
+                    'price' => $validated['price'],
+                    'is_active' => $validated['is_active'],
+                    'created_by' => auth()->id(),
+                ]);
+
+                $this->syncFields($service, $validated['fields']);
+
+                return $service;
+            });
+
+            return redirect()
+                ->route('admin.services.index')
+                ->with('success', "Service \"{$service->name}\" created successfully.");
+        } catch (\Throwable $e) {
+            if ($uploadedIconPath && Storage::disk('public')->exists($uploadedIconPath)) {
+                Storage::disk('public')->delete($uploadedIconPath);
+            }
+
+            throw $e;
+        }
+    }
+
+    public function edit(Service $service)
+    {
+        $this->ensureAdmin();
+        $service->load('fields');
+
+        return view('admin.services.edit', [
+            'service' => $service,
+            'fieldTypes' => ServiceField::TYPES,
+            'fileTypeSpecs' => ServiceField::FILE_TYPE_SPECS,
+        ]);
+    }
+
+    public function update(Request $request, Service $service)
+    {
+        $this->ensureAdmin();
+
+        $validated = $this->validateServicePayload($request);
+        $newIconPath = null;
+        $oldIconToDelete = null;
+
+        try {
+            if ($request->hasFile('icon')) {
+                $newIconPath = $request->file('icon')->store('services/icons', 'public');
+                $oldIconToDelete = $service->icon_path;
+            } elseif ($request->boolean('remove_icon') && $service->icon_path) {
+                $oldIconToDelete = $service->icon_path;
+            }
+
+            DB::transaction(function () use ($service, $validated, $newIconPath, $request) {
+                $iconPath = $service->icon_path;
+                if ($newIconPath !== null) {
+                    $iconPath = $newIconPath;
+                } elseif ($request->boolean('remove_icon')) {
+                    $iconPath = null;
+                }
+
+                $service->update([
+                    'name' => $validated['name'],
+                    'slug' => Service::generateUniqueSlug($validated['name'], $service->id),
+                    'tagline' => $validated['tagline'] ?? null,
+                    'description' => $validated['description'] ?? null,
+                    'notification' => $validated['notification'] ?? null,
+                    'icon_path' => $iconPath,
+                    'price' => $validated['price'],
+                    'is_active' => $validated['is_active'],
+                ]);
+
+                $this->syncFields($service, $validated['fields']);
+            });
+
+            if ($oldIconToDelete && Storage::disk('public')->exists($oldIconToDelete)) {
+                Storage::disk('public')->delete($oldIconToDelete);
+            }
+
+            return redirect()
+                ->route('admin.services.index')
+                ->with('success', "Service \"{$service->name}\" updated successfully.");
+        } catch (\Throwable $e) {
+            if ($newIconPath && Storage::disk('public')->exists($newIconPath)) {
+                Storage::disk('public')->delete($newIconPath);
+            }
+
+            throw $e;
+        }
+    }
+
+    public function toggleStatus(Service $service)
+    {
+        $this->ensureAdmin();
+
+        $service->update(['is_active' => ! $service->is_active]);
+        $state = $service->is_active ? 'enabled' : 'disabled';
+
+        return back()->with('success', "Service \"{$service->name}\" has been {$state}.");
+    }
+
+    public function toggleAll(Request $request)
+    {
+        $this->ensureAdmin();
+
+        $request->validate([
+            'action' => ['required', Rule::in(['enable', 'disable'])],
+        ]);
+
+        $enable = $request->input('action') === 'enable';
+        Service::query()->update(['is_active' => $enable]);
+
+        $label = $enable ? 'enabled' : 'disabled';
+
+        return back()->with('success', "All services have been {$label}.");
+    }
+
+    public function destroy(Service $service)
+    {
+        $this->ensureAdmin();
+
+        $serviceName = $service->name;
+        $filesToDelete = [];
+
+        if ($service->icon_path) {
+            $filesToDelete[] = $service->icon_path;
+        }
+
+        $submissions = $service->submissions()->get();
+        foreach ($submissions as $submission) {
+            $filesToDelete = array_merge($filesToDelete, $this->extractSubmissionFiles($submission));
+        }
+
+        $service->delete();
+
+        foreach (array_unique(array_filter($filesToDelete)) as $path) {
+            if (Storage::disk('public')->exists($path)) {
+                Storage::disk('public')->delete($path);
+            }
+        }
+
+        return redirect()
+            ->route('admin.services.index')
+            ->with('success', "Service \"{$serviceName}\" and its submissions have been deleted.");
+    }
+
+    public function submissions(Request $request, Service $service)
+    {
+        $this->ensureAdmin();
+
+        $search = trim((string) $request->input('search'));
+        $status = $request->input('status');
+
+        $submissions = ServiceSubmission::with('user')
+            ->where('service_id', $service->id)
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    if (is_numeric($search)) {
+                        $sub->orWhere('id', (int) $search);
+                    }
+                    $sub->orWhere('admin_note', 'like', "%{$search}%")
+                        ->orWhereHas('user', function ($uq) use ($search) {
+                            $uq->where('name', 'like', "%{$search}%")
+                                ->orWhere('email', 'like', "%{$search}%")
+                                ->orWhere('mobile', 'like', "%{$search}%");
+                        });
+                });
+            })
+            ->when(in_array($status, ServiceSubmission::STATUSES, true), fn ($q) => $q->where('status', $status))
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('admin.services.submissions', [
+            'service' => $service,
+            'submissions' => $submissions,
+            'search' => $search,
+            'status' => $status,
+            'statuses' => ServiceSubmission::STATUSES,
+        ]);
+    }
+
+    public function showSubmission(Service $service, ServiceSubmission $submission)
+    {
+        $this->ensureAdmin();
+        abort_unless($submission->service_id === $service->id, 404);
+
+        $submission->load(['user', 'reviewer']);
+
+        return view('admin.services.submission-show', [
+            'service' => $service,
+            'submission' => $submission,
+            'statuses' => ServiceSubmission::STATUSES,
+        ]);
+    }
+
+    public function updateSubmission(Request $request, Service $service, ServiceSubmission $submission)
+    {
+        $this->ensureAdmin();
+        abort_unless($submission->service_id === $service->id, 404);
+
+        $data = $request->validate([
+            'status' => ['required', Rule::in(ServiceSubmission::STATUSES)],
+            'admin_note' => ['nullable', 'string', 'max:5000'],
+            'result_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx', 'max:5120'],
+            'remove_result_file' => ['nullable', 'boolean'],
+        ]);
+
+        $newResultPath = null;
+        $newResultName = $submission->result_file_name;
+        $oldResultToDelete = null;
+
+        try {
+            if ($request->hasFile('result_file')) {
+                $file = $request->file('result_file');
+                $newResultPath = $file->store("service-results/{$service->id}", 'public');
+                $newResultName = $file->getClientOriginalName();
+                $oldResultToDelete = $submission->result_file_path;
+            } elseif ($request->boolean('remove_result_file') && $submission->result_file_path) {
+                $oldResultToDelete = $submission->result_file_path;
+                $newResultPath = '';
+                $newResultName = null;
+            }
+
+            $updatePayload = [
+                'status' => $data['status'],
+                'admin_note' => $data['admin_note'] ?? null,
+                'reviewed_by' => auth()->id(),
+                'reviewed_at' => now(),
+            ];
+
+            if ($newResultPath !== null) {
+                $updatePayload['result_file_path'] = $newResultPath === '' ? null : $newResultPath;
+                $updatePayload['result_file_name'] = $newResultName;
+            }
+
+            $submission->update($updatePayload);
+
+            if ($oldResultToDelete && Storage::disk('public')->exists($oldResultToDelete)) {
+                Storage::disk('public')->delete($oldResultToDelete);
+            }
+
+            return redirect()
+                ->route('admin.services.submissions.show', [$service->id, $submission->id])
+                ->with('success', 'Submission review & result saved successfully.');
+        } catch (\Throwable $e) {
+            if ($newResultPath && $newResultPath !== '' && Storage::disk('public')->exists($newResultPath)) {
+                Storage::disk('public')->delete($newResultPath);
+            }
+
+            throw $e;
+        }
+    }
+
+    public function destroySubmission(Service $service, ServiceSubmission $submission)
+    {
+        $this->ensureAdmin();
+        abort_unless($submission->service_id === $service->id, 404);
+
+        $filesToDelete = $this->extractSubmissionFiles($submission);
+        $submission->delete();
+
+        foreach (array_unique(array_filter($filesToDelete)) as $path) {
+            if (Storage::disk('public')->exists($path)) {
+                Storage::disk('public')->delete($path);
+            }
+        }
+
+        return redirect()
+            ->route('admin.services.submissions', $service->id)
+            ->with('success', 'Submission deleted successfully.');
+    }
+
+    private function validateServicePayload(Request $request): array
+    {
+        $rules = [
+            'name' => ['required', 'string', 'max:255'],
+            'tagline' => ['nullable', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'notification' => ['nullable', 'string', 'max:5000'],
+            'price' => ['required', 'numeric', 'min:0', 'max:9999999.99'],
+            'is_active' => ['nullable', 'boolean'],
+            'icon' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:5120'],
+            'fields' => ['required', 'array', 'min:1'],
+            'fields.*.id' => ['nullable', 'integer'],
+            'fields.*.label' => ['required', 'string', 'max:255'],
+            'fields.*.type' => ['required', Rule::in(array_keys(ServiceField::TYPES))],
+            'fields.*.placeholder' => ['nullable', 'string', 'max:255'],
+            'fields.*.is_required' => ['nullable', 'boolean'],
+            'fields.*.options' => ['nullable', 'array'],
+            'fields.*.options.*' => ['nullable', 'string', 'max:255'],
+            'fields.*.allowed_file_types' => ['nullable', 'array'],
+            'fields.*.allowed_file_types.*' => ['nullable', Rule::in(array_keys(ServiceField::FILE_TYPE_SPECS))],
+        ];
+
+        $messages = [
+            'icon.max' => 'Service icon must not exceed 5MB.',
+            'fields.required' => 'Please add at least one form field.',
+            'fields.min' => 'Please add at least one form field.',
+            'fields.*.label.required' => 'Every form field must have a label.',
+        ];
+
+        $validator = Validator::make($request->all(), $rules, $messages);
+
+        $validator->after(function ($validator) use ($request) {
+            $fields = $request->input('fields', []);
+            if (! is_array($fields)) {
+                return;
+            }
+
+            foreach ($fields as $index => $field) {
+                $type = $field['type'] ?? '';
+
+                if (in_array($type, ServiceField::OPTION_TYPES, true)) {
+                    $options = array_values(array_filter(
+                        array_map(fn ($v) => trim((string) $v), $field['options'] ?? []),
+                        fn ($v) => $v !== ''
+                    ));
+
+                    if (count($options) < 1) {
+                        $validator->errors()->add(
+                            "fields.{$index}.options",
+                            'Please add at least one option for "' . ($field['label'] ?? 'Field #' . ($index + 1)) . '".'
+                        );
+                    }
+                }
+
+                if ($type === 'file') {
+                    $allowed = array_values(array_filter($field['allowed_file_types'] ?? []));
+                    if (count($allowed) < 1) {
+                        $validator->errors()->add(
+                            "fields.{$index}.allowed_file_types",
+                            'Please select at least one allowed file type for "' . ($field['label'] ?? 'Field #' . ($index + 1)) . '".'
+                        );
+                    }
+                }
+            }
+        });
+
+        $validated = $validator->validate();
+        $validated['is_active'] = $request->boolean('is_active', false);
+
+        return $validated;
+    }
+
+    private function syncFields(Service $service, array $submittedFields): void
+    {
+        $existingFields = $service->fields()->get()->keyBy('id');
+        $keptIds = [];
+        $usedKeys = [];
+
+        foreach (array_values($submittedFields) as $sortOrder => $rawField) {
+            $fieldId = isset($rawField['id']) && $rawField['id'] !== '' ? (int) $rawField['id'] : null;
+            $existing = $fieldId ? $existingFields->get($fieldId) : null;
+
+            $baseKey = Str::slug($rawField['label'], '_');
+            if ($baseKey === '') {
+                $baseKey = 'field_' . ($sortOrder + 1);
+            }
+            $fieldKey = $baseKey;
+            $suffix = 2;
+            while (in_array($fieldKey, $usedKeys, true)) {
+                $fieldKey = $baseKey . '_' . $suffix;
+                $suffix++;
+            }
+            $usedKeys[] = $fieldKey;
+
+            $type = $rawField['type'];
+            $options = null;
+            if (in_array($type, ServiceField::OPTION_TYPES, true)) {
+                $options = array_values(array_unique(array_filter(
+                    array_map(fn ($v) => trim((string) $v), $rawField['options'] ?? []),
+                    fn ($v) => $v !== ''
+                )));
+            }
+
+            $allowedFileTypes = null;
+            if ($type === 'file') {
+                $allowedFileTypes = array_values(array_unique(array_intersect(
+                    array_keys(ServiceField::FILE_TYPE_SPECS),
+                    $rawField['allowed_file_types'] ?? []
+                )));
+            } elseif ($type === 'image') {
+                $allowedFileTypes = ['image'];
+            }
+
+            $attributes = [
+                'label' => trim((string) $rawField['label']),
+                'field_key' => $fieldKey,
+                'type' => $type,
+                'options' => $options,
+                'allowed_file_types' => $allowedFileTypes,
+                'placeholder' => isset($rawField['placeholder']) ? trim((string) $rawField['placeholder']) : null,
+                'is_required' => ! empty($rawField['is_required']),
+                'sort_order' => $sortOrder,
+            ];
+
+            if ($existing) {
+                // Temporarily ensure no unique constraint collision on field_key if swapping keys
+                $existing->update($attributes);
+                $keptIds[] = $existing->id;
+            } else {
+                $created = $service->fields()->create($attributes);
+                $keptIds[] = $created->id;
+            }
+        }
+
+        // Delete removed fields
+        $service->fields()->whereNotIn('id', $keptIds)->delete();
+    }
+
+    private function extractSubmissionFiles(ServiceSubmission $submission): array
+    {
+        $paths = [];
+        if ($submission->result_file_path) {
+            $paths[] = $submission->result_file_path;
+        }
+
+        foreach (($submission->form_data ?? []) as $entry) {
+            if (in_array($entry['type'] ?? '', ['image', 'file'], true) && ! empty($entry['value'])) {
+                $paths[] = $entry['value'];
+            }
+        }
+
+        return $paths;
+    }
+}
