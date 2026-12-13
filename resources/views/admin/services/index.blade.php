@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('page-title', 'Dynamic Services - ')
+@section('page-title', 'Dynamic Services')
 
 @section('css')
 <style>
@@ -131,7 +131,6 @@
             <table class="table table-dark-custom">
                 <thead>
                     <tr>
-                        <th>#SL</th>
                         <th>Service</th>
                         <th>Price (TK)</th>
                         <th>Fields</th>
@@ -143,7 +142,6 @@
                 <tbody>
                     @forelse ($services as $service)
                         <tr>
-                            <td>{{ $services->firstItem() + $loop->index }}</td>
                             <td>
                                 <div class="d-flex align-items-center" style="gap: 12px;">
                                     @if ($service->icon_path)
@@ -188,11 +186,6 @@
                             </td>
                             <td>
                                 <div class="d-flex flex-wrap" style="gap: 6px;">
-                                    <a href="{{ route('services.show', $service->slug) }}"
-                                       class="btn btn-sm btn-outline-light"
-                                       title="Preview User Form">
-                                        <i class="fa fa-external-link-alt"></i> Form
-                                    </a>
                                     <a href="{{ route('admin.services.edit', $service->id) }}"
                                        class="btn btn-sm btn-outline-primary">
                                         <i class="fa fa-edit"></i> Edit

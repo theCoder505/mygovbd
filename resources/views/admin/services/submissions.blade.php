@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('page-title', $service->name . ' Submissions - ')
+@section('page-title', $service->name . ' Submissions')
 
 @section('css')
 <style>
@@ -90,7 +90,6 @@
             <table class="table table-dark-custom">
                 <thead>
                     <tr>
-                        <th>#ID</th>
                         <th>Applicant</th>
                         <th>Submitted Data Preview</th>
                         <th>Charged</th>
@@ -103,13 +102,8 @@
                 <tbody>
                     @forelse ($submissions as $submission)
                         <tr>
-                            <td><strong>#{{ $submission->id }}</strong></td>
                             <td>
                                 <div class="font-weight-bold text-white">{{ $submission->user->name ?? 'Deleted User' }}</div>
-                                <small class="text-muted d-block">{{ $submission->user->email ?? '' }}</small>
-                                @if (!empty($submission->user->mobile))
-                                    <small class="text-muted">{{ $submission->user->mobile }}</small>
-                                @endif
                             </td>
                             <td style="max-width: 300px;">
                                 @php $entries = collect($submission->form_data ?? [])->take(3); @endphp
@@ -153,7 +147,8 @@
                                     <a href="{{ asset('storage/' . $submission->result_file_path) }}"
                                        target="_blank"
                                        class="badge badge-success mt-1">
-                                        <i class="fa fa-download mr-1"></i>{{ $submission->result_file_name ?? 'Result File' }}
+                                        <i class="fa fa-download mr-1"></i> 
+                                        Download
                                     </a>
                                 @endif
                             </td>
@@ -211,7 +206,7 @@
                 </button>
             </div>
             <div class="modal-body">
-                Are you sure you want to delete submission <strong id="deleteSubmissionLabel"></strong>? Any uploaded files for this submission will also be removed.
+                Are you sure you want to delete the submission? Any uploaded files for this submission will also be removed.
             </div>
             <div class="modal-footer border-secondary">
                 <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>

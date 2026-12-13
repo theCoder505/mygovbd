@@ -120,7 +120,7 @@ class UserServiceController extends Controller
 
             return redirect()
                 ->route('services.show', $service->slug)
-                ->with('success', "Application #{$submission->id} submitted successfully!");
+                ->with('success', "Application submitted successfully!");
         } catch (\RuntimeException $e) {
             foreach ($storedFiles as $path) {
                 if (Storage::disk('public')->exists($path)) {

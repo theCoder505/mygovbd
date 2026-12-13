@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('page-title', 'Create Dynamic Service - ')
+@section('page-title', 'Create Dynamic Service')
 
 @section('css')
 <style>

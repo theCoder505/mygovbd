@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('page-title', 'Submission #' . $submission->id . ' - ')
+@section('page-title', $service->name)
 
 @section('css')
 <style>
@@ -27,7 +27,7 @@
 @section('main-content')
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3" style="gap: 10px;">
     <div>
-        <h3 class="mb-0 text-white">{{ $service->name }} — Submission #{{ $submission->id }}</h3>
+        <h3 class="mb-0 text-white">{{ $service->name }}</h3>
         <small class="text-muted">Submitted on {{ $submission->created_at->format('d M, Y h:i A') }}</small>
     </div>
     <div class="d-flex" style="gap: 8px;">
@@ -84,7 +84,7 @@
                                     </a>
                                     <div class="mt-2">
                                         <a href="{{ asset('storage/' . $val) }}" download="{{ $entry['original_name'] ?? basename($val) }}" class="btn btn-sm btn-outline-info">
-                                            <i class="fa fa-download mr-1"></i> Download Image ({{ $entry['original_name'] ?? basename($val) }})
+                                            <i class="fa fa-download mr-1"></i> Download Image
                                         </a>
                                     </div>
                                 </div>
@@ -203,7 +203,7 @@
                                 <div class="small text-light mb-1">
                                     Current Result File:
                                     <a href="{{ asset('storage/' . $submission->result_file_path) }}" target="_blank" class="text-info">
-                                        {{ $submission->result_file_name ?? basename($submission->result_file_path) }}
+                                        Click To Open 
                                     </a>
                                 </div>
                                 <div class="form-check">
@@ -236,7 +236,7 @@
                 </button>
             </div>
             <div class="modal-body">
-                Are you sure you want to delete submission <strong>#{{ $submission->id }}</strong>? This action cannot be undone.
+                Are you sure you want to delete the submission? This action cannot be undone.
             </div>
             <div class="modal-footer border-secondary">
                 <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>

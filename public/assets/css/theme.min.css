@@ -24495,11 +24495,6 @@ a.btn.disabled,fieldset:disabled a.btn{
     color:#efeff6;
     border-color:#efeff6
 }
-.btn-outline-light:hover{
-    color:#fff;
-    background-color:#efeff6;
-    border-color:#efeff6
-}
 .btn-outline-light.focus,.btn-outline-light:focus{
     box-shadow:0 0 0 .2rem rgba(239,239,246,.5)
 }
@@ -26433,9 +26428,9 @@ a.badge-success.focus,a.badge-success:focus{
     outline:0;
     box-shadow:0 0 0 .2rem rgba(46,197,81,.5)
 }
-.badge-info{
-    color:#fff;
-    background-color:#25d5f2
+.badge-info {
+    color: #fff;
+    background-color: #0891b2;
 }
 a.badge-info:focus,a.badge-info:hover{
     color:#fff;
@@ -36223,7 +36218,7 @@ a.btn.disabled,fieldset:disabled a.btn{
     border-color:#efeff6
 }
 .btn-outline-light:hover{
-    color:#fff;
+    color:#000!important;
     background-color:#efeff6;
     border-color:#efeff6
 }
@@ -38160,7 +38155,7 @@ a.badge-success.focus,a.badge-success:focus{
 }
 .badge-info{
     color:#fff;
-    background-color:#25d5f2
+    background-color:#0891b2
 }
 a.badge-info:focus,a.badge-info:hover{
     color:#fff;
@@ -50590,7 +50585,7 @@ textarea{
     resize:none
 }
 textarea:hover{
-    background-color:#dbdeff
+    /* background-color:#dbdeff */
 }
 textarea:focus{
     background-color:#dbdeff

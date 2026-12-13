@@ -128,11 +128,11 @@
     </div>
 
     <div class="col-12 mb-3">
-        <label class="form-label text-light">Service Description / Instructions (Optional)</label>
+        <label class="form-label text-light">Notice / Instructions (Optional)</label>
         <textarea name="description"
                   rows="2"
                   class="form-control @error('description') is-invalid @enderror"
-                  placeholder="Optional instructions shown at the top of the user application form...">{{ old('description', $service->description ?? '') }}</textarea>
+                  placeholder="This will be shown at the top of the user application form...">{{ old('description', $service->description ?? '') }}</textarea>
         @error('description')
             <div class="invalid-feedback d-block">{{ $message }}</div>
         @enderror
