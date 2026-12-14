@@ -24,6 +24,17 @@ Route::get('/storage-link', function () {
         'message' => Artisan::output(),
     ]);
 });
+
+Route::get('/clear', function () {
+    Artisan::call('cache:clear');
+    Artisan::call('config:clear');
+    Artisan::call('config:cache');
+    Artisan::call('view:clear');
+    Artisan::call('storage:link');
+
+    return 'Cleared!';
+});
+
 Route::get('apostille/{apostille}/pdf', [\App\Http\Controllers\ApostilleController::class, 'pdf'])->name('apostille.pdf');
 Route::group(['middleware' => 'auth'], function () {
     Route::get('/', function () {
