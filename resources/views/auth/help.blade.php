@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="{{ asset('assets/libs/quill/dist/quill.snow.css') }} ">
 
     <!-- Theme CSS -->
-    <link rel="stylesheet" href="{{ asset('assets/css/theme.min.css') }}"> 
+    <link rel="stylesheet" href="{{ asset('assets/css/theme.min.css') }}?v={{ filemtime(public_path('assets/css/theme.min.css')) }}">
     <title> @yield('page-title') {{ env('APP_NAME') }}</title>
     @yield('css')
 

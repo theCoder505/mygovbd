@@ -8,7 +8,7 @@
     <link rel="shortcut icon" href="{{ asset('assets/images/favicon.ico') }}" type="image/x-icon">
 
     <!-- Theme CSS -->
-    <link rel="stylesheet" href="{{ asset('assets/css/theme.min.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/theme.min.css') }}?v={{ filemtime(public_path('assets/css/theme.min.css')) }}">
     <title> @yield('page-title')</title>
 
 </head>
