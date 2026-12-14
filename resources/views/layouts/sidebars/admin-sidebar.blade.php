@@ -28,20 +28,32 @@
 
 
 
-@if (auth()->check() && auth()->user()->role != 1 && isset($sidebarServices) && $sidebarServices->count() > 0)
+@if (auth()->check() && isset($sidebarServices) && $sidebarServices->count() > 0)
+    @php
+        $isAdminSidebar = (int) auth()->user()->role === 1;
+        $isSidebarServicesOpen = request()->routeIs('services.show') || request()->routeIs('admin.services.submissions*');
+        $currentRouteService = request()->route('service');
+        $currentRouteServiceId = is_object($currentRouteService) ? $currentRouteService->id : $currentRouteService;
+    @endphp
     <li class="nav-item">
-        <a class="nav-link {{ request()->routeIs('services.show') ? 'active' : '' }}" href="#"
-            data-toggle="collapse" aria-expanded="{{ request()->routeIs('services.show') ? 'true' : 'false' }}"
+        <a class="nav-link {{ $isSidebarServicesOpen ? 'active' : '' }}" href="#"
+            data-toggle="collapse" aria-expanded="{{ $isSidebarServicesOpen ? 'true' : 'false' }}"
             data-target="#submenu-sidebar-services" aria-controls="submenu-sidebar-services">
             <i class="fas fa-fw fa-concierge-bell"></i> Services
         </a>
         <div id="submenu-sidebar-services"
-            class="collapse submenu {{ request()->routeIs('services.show') ? 'show' : '' }}">
+            class="collapse submenu {{ $isSidebarServicesOpen ? 'show' : '' }}">
             <ul class="nav flex-column">
                 @foreach ($sidebarServices as $sidebarService)
+                    @php
+                        $sidebarServiceUrl = $isAdminSidebar
+                            ? route('admin.services.submissions', $sidebarService->id)
+                            : route('services.show', $sidebarService->slug);
+                        $isSidebarItemActive = $isSidebarServicesOpen && (int) $currentRouteServiceId === (int) $sidebarService->id;
+                    @endphp
                     <li class="nav-item">
-                        <a class="nav-link d-flex align-items-center {{ request()->routeIs('services.show') && request()->route('service')?->id === $sidebarService->id ? 'active' : '' }}"
-                            href="{{ route('services.show', $sidebarService->slug) }}"
+                        <a class="nav-link d-flex align-items-center {{ $isSidebarItemActive ? 'active' : '' }}"
+                            href="{{ $sidebarServiceUrl }}"
                             style="gap: 10px; padding-top: 9px; padding-bottom: 9px;">
                             @if ($sidebarService->icon_path)
                                 <img src="{{ service_media_url($sidebarService->icon_path) }}"
@@ -53,7 +65,7 @@
                             <div style="line-height: 1.25; overflow: hidden; flex: 1;">
                                 <div class="d-flex align-items-center justify-content-between" style="gap: 6px;">
                                     <span class="text-truncate"
-                                        style="font-weight: 600;">{{ $sidebarService->tagline }}</span>
+                                        style="font-weight: 600;">{{ $sidebarService->tagline ?: $sidebarService->name }}</span>
                                     @if (!$sidebarService->is_active)
                                         <span class="badge badge-danger"
                                             style="position: static; right: auto; font-size: 10px; padding: 2px 5px;">Disabled</span>
@@ -84,16 +96,18 @@
         </ul>
     </div>
 
-    <a class="nav-link {{ request()->route()->getName() == 'apostille.index' || request()->route()->getName() == 'apostille.create' || request()->route()->getName() == 'apostille.show' || request()->route()->getName() == 'apostille.edit' ? 'active' : '' }} "
-        href="{{ route('apostille.index') }}"><i class="fa fa-fw fa-bars"></i>Apostille</a>
+    @if (auth()->user()->role == 1)
+        <a class="nav-link {{ request()->route()->getName() == 'apostille.index' || request()->route()->getName() == 'apostille.create' || request()->route()->getName() == 'apostille.show' || request()->route()->getName() == 'apostille.edit' ? 'active' : '' }} "
+            href="{{ route('apostille.index') }}"><i class="fa fa-fw fa-bars"></i>Apostille</a>
 
-    <a class="nav-link {{ str_starts_with(request()->route()->getName() ?? '', 'police-clearance.') ? 'active' : '' }} "
-        href="{{ route('police-clearance.index') }}"><i class="fa fa-fw fa-bars"></i>Police Clearance</a>
-
+        <a class="nav-link {{ str_starts_with(request()->route()->getName() ?? '', 'police-clearance.') ? 'active' : '' }} "
+            href="{{ route('police-clearance.index') }}"><i class="fa fa-fw fa-bars"></i>Police Clearance</a>
+    @endif
 
     @if (auth()->user()->role == 1)
-        <a class="nav-link {{ request()->route()->getName() == 'all-users' ? 'active' : '' }}" href="{{ route('all-users') }}">
-            <i class="fa fa-fw fa-user-circle"></i>Users 
+        <a class="nav-link {{ request()->route()->getName() == 'all-users' ? 'active' : '' }}"
+            href="{{ route('all-users') }}">
+            <i class="fa fa-fw fa-user-circle"></i>Users
         </a>
     @endif
     <a style="position: relative"
@@ -112,13 +126,15 @@
         @endif
     </a>
 
-    <a class="nav-link {{ request()->route()->getName() == 'recharge' ? 'active' : '' }}" href="{{ route('recharge') }}">
+    <a class="nav-link {{ request()->route()->getName() == 'recharge' ? 'active' : '' }}"
+        href="{{ route('recharge') }}">
         <img style="width: 50px" src="{{ asset('logo/bkash.png') }}" alt="">
-        Recharge Account 
+        Recharge Account
     </a>
     @if (auth()->user()->role == 1)
-        <a class="nav-link {{ request()->route()->getName() == 'setting' ? 'active' : '' }}" href="{{ route('setting') }}">
-            <i class="fa fa-fw fa-cog"></i> Settings 
+        <a class="nav-link {{ request()->route()->getName() == 'setting' ? 'active' : '' }}"
+            href="{{ route('setting') }}">
+            <i class="fa fa-fw fa-cog"></i> Settings
         </a>
     @endif
 </li>

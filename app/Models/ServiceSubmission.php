@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 class ServiceSubmission extends Model
 {
@@ -22,6 +23,7 @@ class ServiceSubmission extends Model
         'In Review',
         'Completed',
         'Rejected',
+        'Cancelled',
     ];
 
     protected $fillable = [
@@ -36,12 +38,14 @@ class ServiceSubmission extends Model
         'result_file_name',
         'reviewed_by',
         'reviewed_at',
+        'refunded_at',
     ];
 
     protected $casts = [
         'amount_charged' => 'decimal:2',
         'form_data' => 'array',
         'reviewed_at' => 'datetime',
+        'refunded_at' => 'datetime',
     ];
 
     public function service(): BelongsTo
@@ -69,8 +73,45 @@ class ServiceSubmission extends Model
         return match ($this->status) {
             'Completed' => 'badge-success',
             'In Review' => 'badge-info',
-            'Rejected' => 'badge-danger',
+            'Rejected', 'Cancelled' => 'badge-danger',
             default => 'badge-warning',
         };
+    }
+
+    /**
+     * Refund the original ordered amount (amount_charged) once to the user's wallet.
+     */
+    public function refundToUser(): bool
+    {
+        return DB::transaction(function () {
+            $locked = static::where('id', $this->id)->lockForUpdate()->first();
+            if (! $locked || $locked->refunded_at !== null) {
+                return false;
+            }
+
+            $refundAmount = (float) $locked->amount_charged;
+            if ($refundAmount <= 0 || ! User::where('id', $locked->user_id)->exists()) {
+                $locked->update(['refunded_at' => now()]);
+                $this->refunded_at = $locked->refunded_at;
+
+                return false;
+            }
+
+            PaymentTransaction::create([
+                'user_id' => $locked->user_id,
+                'paymentID' => 'SERVICE-REFUND',
+                'trxID' => 'REFUND-SUB-' . $locked->id,
+                'paymentExecuteTime' => now()->format('Y-m-d H:i:s'),
+                'amount' => $refundAmount,
+                'currency' => 'BDT',
+                'merchantInvoice' => 'REFUND-SUB-' . $locked->id,
+                'transactionStatus' => 'Refunded',
+            ]);
+
+            $locked->update(['refunded_at' => now()]);
+            $this->refunded_at = $locked->refunded_at;
+
+            return true;
+        });
     }
 }

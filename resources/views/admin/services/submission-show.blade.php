@@ -29,6 +29,14 @@
         <a href="{{ route('admin.notifications.index') }}" class="btn btn-outline-primary btn-sm">
             <i class="fa fa-bell mr-1"></i> Notifications
         </a>
+        @if ($submission->status !== 'Cancelled')
+            <button type="button"
+                    class="btn btn-warning btn-sm"
+                    data-toggle="modal"
+                    data-target="#cancelSubmissionModal">
+                <i class="fa fa-ban mr-1"></i> Cancel Result
+            </button>
+        @endif
         <button type="button"
                 class="btn btn-danger btn-sm"
                 data-toggle="modal"
@@ -123,7 +131,13 @@
                 <p class="mb-2"><strong>Email:</strong> {{ $submission->user->email ?? '-' }}</p>
                 <p class="mb-2"><strong>Mobile:</strong> {{ $submission->user->mobile ?? '-' }}</p>
                 <p class="mb-2"><strong>Amount Charged:</strong> <span class="badge badge-info">{{ number_format($submission->amount_charged, 2) }} TK</span></p>
-                <p class="mb-0"><strong>Current Status:</strong> <span class="badge {{ $submission->statusBadgeClass() }}">{{ $submission->status }}</span></p>
+                <p class="mb-0">
+                    <strong>Current Status:</strong>
+                    <span class="badge {{ $submission->statusBadgeClass() }}">{{ $submission->status }}</span>
+                    @if ($submission->refunded_at)
+                        <span class="badge badge-info ml-1">Refunded</span>
+                    @endif
+                </p>
                 @if ($submission->reviewer)
                     <p class="mb-0 mt-2 small text-muted">
                         Last updated by {{ $submission->reviewer->name }} on {{ optional($submission->reviewed_at)->format('d M, Y h:i A') }}
@@ -213,7 +227,7 @@
                 </button>
             </div>
             <div class="modal-body">
-                Are you sure you want to delete this submission? This action cannot be undone.
+                Are you sure you want to delete this submission? Any uploaded files, notifications, and unrefunded ordered fee will also be handled/removed.
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
@@ -221,6 +235,38 @@
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="btn btn-danger">Yes, Delete</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Cancel Result Confirmation Modal -->
+<div class="modal fade" id="cancelSubmissionModal" tabindex="-1" role="dialog" aria-labelledby="cancelSubmissionModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content text-dark">
+            <div class="modal-header">
+                <h5 class="modal-title text-dark" id="cancelSubmissionModalLabel">
+                    <i class="fa fa-ban text-warning mr-2"></i>Confirm Cancel Result
+                </h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                Are you sure you want to cancel this result?
+                @if ((float) $submission->amount_charged > 0 && is_null($submission->refunded_at))
+                    <p class="text-muted small mb-0 mt-2">
+                        The ordered fee of <strong>{{ number_format((float) $submission->amount_charged, 2) }} TK</strong> will be returned to the user wallet.
+                    </p>
+                @endif
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                <form method="POST" action="{{ route('admin.services.submissions.cancel', [$service->id, $submission->id]) }}">
+                    @csrf
+                    @method('PATCH')
+                    <button type="submit" class="btn btn-warning">Yes, Cancel &amp; Refund</button>
                 </form>
             </div>
         </div>

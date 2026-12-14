@@ -28,9 +28,13 @@ class AppServiceProvider extends ServiceProvider
     {
         View::composer('layouts.sidebars.*', function ($view) {
             try {
-                $sidebarServices = Schema::hasTable('services')
-                    ? Service::orderBy('id')->get()
-                    : collect();
+                if (Schema::hasTable('services')) {
+                    $sidebarServices = Schema::hasColumn('services', 'sort_order')
+                        ? Service::ordered()->get()
+                        : Service::orderBy('id')->get();
+                } else {
+                    $sidebarServices = collect();
+                }
             } catch (\Throwable $e) {
                 $sidebarServices = collect();
             }

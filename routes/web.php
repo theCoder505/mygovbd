@@ -128,12 +128,15 @@ Route::group(['middleware' => 'auth'], function () {
         Route::post('/toggle-all', [\App\Http\Controllers\Admin\ServiceController::class, 'toggleAll'])->name('toggle-all');
         Route::get('/{service}/edit', [\App\Http\Controllers\Admin\ServiceController::class, 'edit'])->name('edit');
         Route::put('/{service}', [\App\Http\Controllers\Admin\ServiceController::class, 'update'])->name('update');
+        Route::patch('/{service}/name', [\App\Http\Controllers\Admin\ServiceController::class, 'updateName'])->name('update-name');
+        Route::patch('/{service}/order', [\App\Http\Controllers\Admin\ServiceController::class, 'updateOrder'])->name('update-order');
         Route::patch('/{service}/toggle-status', [\App\Http\Controllers\Admin\ServiceController::class, 'toggleStatus'])->name('toggle-status');
         Route::delete('/{service}', [\App\Http\Controllers\Admin\ServiceController::class, 'destroy'])->name('destroy');
 
         Route::get('/{service}/submissions', [\App\Http\Controllers\Admin\ServiceController::class, 'submissions'])->name('submissions');
         Route::get('/{service}/submissions/{submission}', [\App\Http\Controllers\Admin\ServiceController::class, 'showSubmission'])->name('submissions.show');
         Route::put('/{service}/submissions/{submission}', [\App\Http\Controllers\Admin\ServiceController::class, 'updateSubmission'])->name('submissions.update');
+        Route::patch('/{service}/submissions/{submission}/cancel', [\App\Http\Controllers\Admin\ServiceController::class, 'cancelSubmission'])->name('submissions.cancel');
         Route::delete('/{service}/submissions/{submission}', [\App\Http\Controllers\Admin\ServiceController::class, 'destroySubmission'])->name('submissions.destroy');
     });
 

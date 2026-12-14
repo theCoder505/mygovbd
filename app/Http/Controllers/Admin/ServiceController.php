@@ -43,19 +43,23 @@ class ServiceController extends Controller
             })
             ->when($status === 'active', fn ($q) => $q->where('is_active', true))
             ->when($status === 'disabled', fn ($q) => $q->where('is_active', false))
-            ->latest()
+            ->ordered()
             ->paginate(12)
             ->withQueryString();
 
         $totalServices = Service::count();
         $activeServices = Service::where('is_active', true)->count();
+        $firstServiceId = Service::ordered()->value('id');
+        $lastServiceId = Service::ordered()->get(['id'])->last()?->id;
 
         return view('admin.services.index', compact(
             'services',
             'search',
             'status',
             'totalServices',
-            'activeServices'
+            'activeServices',
+            'firstServiceId',
+            'lastServiceId'
         ));
     }
 
@@ -91,6 +95,7 @@ class ServiceController extends Controller
                     'icon_path' => $uploadedIconPath,
                     'price' => $validated['price'],
                     'is_active' => $validated['is_active'],
+                    'sort_order' => ((int) Service::max('sort_order')) + 1,
                     'created_by' => auth()->id(),
                 ]);
 
@@ -187,6 +192,71 @@ class ServiceController extends Controller
         return back()->with('success', "Service \"{$service->name}\" has been {$state}.");
     }
 
+    public function updateName(Request $request, Service $service)
+    {
+        $this->ensureAdmin();
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+        ]);
+
+        $name = trim($data['name']);
+        $service->update([
+            'name' => $name,
+            'slug' => Service::generateUniqueSlug($name, $service->id),
+        ]);
+
+        return back()->with('success', "Service name updated to \"{$service->name}\".");
+    }
+
+    public function updateOrder(Request $request, Service $service)
+    {
+        $this->ensureAdmin();
+
+        if ($request->filled('direction')) {
+            $request->validate([
+                'direction' => ['required', Rule::in(['up', 'down'])],
+            ]);
+
+            DB::transaction(function () use ($request, $service) {
+                $ordered = Service::ordered()->lockForUpdate()->get()->values();
+                foreach ($ordered as $idx => $item) {
+                    $expectedOrder = $idx + 1;
+                    if ((int) $item->sort_order !== $expectedOrder) {
+                        $item->update(['sort_order' => $expectedOrder]);
+                    }
+                }
+
+                $currentIdx = $ordered->search(fn ($item) => (int) $item->id === (int) $service->id);
+                if ($currentIdx === false) {
+                    return;
+                }
+
+                $targetIdx = $request->input('direction') === 'up' ? $currentIdx - 1 : $currentIdx + 1;
+                if (! isset($ordered[$targetIdx])) {
+                    return;
+                }
+
+                $currentItem = $ordered[$currentIdx];
+                $targetItem = $ordered[$targetIdx];
+
+                $currentOrder = (int) $currentItem->sort_order;
+                $currentItem->update(['sort_order' => (int) $targetItem->sort_order]);
+                $targetItem->update(['sort_order' => $currentOrder]);
+            });
+
+            return back()->with('success', "Order updated for \"{$service->name}\".");
+        }
+
+        $data = $request->validate([
+            'sort_order' => ['required', 'integer', 'min:0', 'max:100000'],
+        ]);
+
+        $service->update(['sort_order' => (int) $data['sort_order']]);
+
+        return back()->with('success', "Order updated for \"{$service->name}\".");
+    }
+
     public function toggleAll(Request $request)
     {
         $this->ensureAdmin();
@@ -219,7 +289,13 @@ class ServiceController extends Controller
             $filesToDelete = array_merge($filesToDelete, $this->extractSubmissionFiles($submission));
         }
 
-        $service->delete();
+        DB::transaction(function () use ($service, $submissions) {
+            foreach ($submissions as $submission) {
+                $submission->refundToUser();
+            }
+
+            $service->delete();
+        });
 
         foreach (array_unique(array_filter($filesToDelete)) as $path) {
             if (Storage::disk('public')->exists($path)) {
@@ -340,6 +416,10 @@ class ServiceController extends Controller
 
             $submission->update($updatePayload);
 
+            if ($data['status'] === 'Cancelled') {
+                $submission->refundToUser();
+            }
+
             if ($oldResultToDelete && Storage::disk('public')->exists($oldResultToDelete)) {
                 Storage::disk('public')->delete($oldResultToDelete);
             }
@@ -367,13 +447,48 @@ class ServiceController extends Controller
         }
     }
 
+    public function cancelSubmission(Service $service, ServiceSubmission $submission)
+    {
+        $this->ensureAdmin();
+        abort_unless($submission->service_id === $service->id, 404);
+
+        $previousStatus = (string) $submission->status;
+        $refunded = false;
+
+        DB::transaction(function () use ($submission, &$refunded) {
+            $refunded = $submission->refundToUser();
+            $submission->update([
+                'status' => 'Cancelled',
+                'reviewed_by' => auth()->id(),
+                'reviewed_at' => now(),
+            ]);
+        });
+
+        if ($previousStatus !== 'Cancelled' && Schema::hasTable('notifications')) {
+            $submission->loadMissing(['service', 'user']);
+            if ($submission->user) {
+                $submission->user->notify(new ServiceSubmissionAcceptedNotification($submission));
+            }
+        }
+
+        $msg = $refunded
+            ? 'Result cancelled and ' . number_format((float) $submission->amount_charged, 2) . ' TK refunded to user.'
+            : 'Result cancelled successfully.';
+
+        return back()->with('success', $msg);
+    }
+
     public function destroySubmission(Service $service, ServiceSubmission $submission)
     {
         $this->ensureAdmin();
         abort_unless($submission->service_id === $service->id, 404);
 
         $filesToDelete = $this->extractSubmissionFiles($submission);
-        $submission->delete();
+
+        DB::transaction(function () use ($submission) {
+            $submission->refundToUser();
+            $submission->delete();
+        });
 
         foreach (array_unique(array_filter($filesToDelete)) as $path) {
             if (Storage::disk('public')->exists($path)) {

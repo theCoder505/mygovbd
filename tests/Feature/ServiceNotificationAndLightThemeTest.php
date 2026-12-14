@@ -692,4 +692,173 @@ class ServiceNotificationAndLightThemeTest extends TestCase
         $this->assertEquals('Category', $service->fields[0]->label);
         $this->assertEquals('Full Name', $service->fields[1]->label);
     }
+
+    public function test_admin_sidebar_lists_services_in_asc_order_and_inline_name_and_order_updates_work()
+    {
+        $admin = $this->createUser(1);
+        $user = $this->createUser(2, 100);
+
+        $this->actingAs($admin)->post(route('admin.services.store'), [
+            'name' => 'Alpha Service',
+            'tagline' => 'Alpha Tag',
+            'price' => 10,
+            'is_active' => 1,
+            'fields' => [['label' => 'Field A', 'type' => 'text', 'is_required' => 1]],
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post(route('admin.services.store'), [
+            'name' => 'Beta Service',
+            'tagline' => 'Beta Tag',
+            'price' => 20,
+            'is_active' => 1,
+            'fields' => [['label' => 'Field B', 'type' => 'text', 'is_required' => 1]],
+        ])->assertRedirect();
+
+        $alpha = Service::where('name', 'Alpha Service')->firstOrFail();
+        $beta = Service::where('name', 'Beta Service')->firstOrFail();
+
+        // Admin sidebar shows services linking to admin.services.submissions in ASC order
+        $adminIndex = $this->actingAs($admin)
+            ->get(route('admin.services.index'))
+            ->assertOk()
+            ->assertSee(route('admin.services.submissions', $alpha->id))
+            ->assertSee(route('admin.services.submissions', $beta->id))
+            ->assertSee('Alpha Service')
+            ->assertSee('Beta Service');
+
+        $html = $adminIndex->getContent();
+        $this->assertTrue(strpos($html, 'Alpha Tag') < strpos($html, 'Beta Tag'));
+        $tablePos = strpos($html, '<table');
+        $this->assertNotFalse($tablePos);
+        $tableHtml = substr($html, $tablePos);
+        $posAlpha = strpos($tableHtml, 'Alpha Service');
+        $posBeta = strpos($tableHtml, 'Beta Service');
+        $this->assertNotFalse($posAlpha);
+        $this->assertNotFalse($posBeta);
+        $this->assertTrue($posAlpha < $posBeta);
+
+        // User sidebar links to services.show
+        $this->actingAs($user)
+            ->get('/')
+            ->assertOk()
+            ->assertSee(route('services.show', $alpha->slug))
+            ->assertSee(route('services.show', $beta->slug));
+
+        // Quick inline name update on manage service page
+        $this->actingAs($admin)
+            ->patch(route('admin.services.update-name', $alpha->id), ['name' => 'Alpha Renamed'])
+            ->assertRedirect();
+
+        $alpha->refresh();
+        $this->assertEquals('Alpha Renamed', $alpha->name);
+
+        // Move Beta up -> Beta now appears before Alpha Renamed in manage services & sidebar
+        $this->actingAs($admin)
+            ->patch(route('admin.services.update-order', $beta->id), ['direction' => 'up'])
+            ->assertRedirect();
+
+        $reorderedHtml = $this->actingAs($admin)
+            ->get(route('admin.services.index'))
+            ->assertOk()
+            ->getContent();
+
+        $reorderedTable = substr($reorderedHtml, strpos($reorderedHtml, '<table'));
+        $this->assertTrue(strpos($reorderedTable, 'Beta Service') < strpos($reorderedTable, 'Alpha Renamed'));
+        $this->assertTrue(strpos($reorderedHtml, 'Beta Tag') < strpos($reorderedHtml, 'Alpha Tag'));
+
+        // Direct numeric sort_order update also works
+        $this->actingAs($admin)
+            ->patch(route('admin.services.update-order', $alpha->id), ['sort_order' => 0])
+            ->assertRedirect();
+
+        $alpha->refresh();
+        $this->assertEquals(0, $alpha->sort_order);
+    }
+
+    public function test_cancelling_result_or_deleting_service_refunds_original_ordered_price_not_current_price()
+    {
+        $admin = $this->createUser(1);
+        $user = $this->createUser(2, 500);
+
+        // Service originally costs 120 TK
+        $this->actingAs($admin)->post(route('admin.services.store'), [
+            'name' => 'Refund Price Service',
+            'price' => 120,
+            'is_active' => 1,
+            'fields' => [['label' => 'Applicant', 'type' => 'text', 'is_required' => 1]],
+        ])->assertRedirect();
+
+        $service = Service::where('name', 'Refund Price Service')->firstOrFail();
+
+        // User orders #1 at 120 TK (balance: 500 -> 380)
+        $this->actingAs($user)->post(route('services.submit', $service->slug), [
+            'fields' => ['applicant' => 'Order One'],
+        ])->assertRedirect();
+
+        $this->actingAs($user);
+        $this->assertEquals(380.00, total_amount());
+
+        // Admin increases current price to 300 TK
+        $this->actingAs($admin)->put(route('admin.services.update', $service->id), [
+            'name' => 'Refund Price Service',
+            'price' => 300,
+            'is_active' => 1,
+            'fields' => [['id' => $service->fields()->first()->id, 'label' => 'Applicant', 'type' => 'text', 'is_required' => 1]],
+        ])->assertRedirect();
+
+        // User orders #2 at 300 TK (balance: 380 -> 80)
+        $this->actingAs($user)->post(route('services.submit', $service->slug), [
+            'fields' => ['applicant' => 'Order Two'],
+        ])->assertRedirect();
+
+        $this->actingAs($user);
+        $this->assertEquals(80.00, total_amount());
+
+        $sub1 = ServiceSubmission::where('service_id', $service->id)->orderBy('id')->first();
+        $sub2 = ServiceSubmission::where('service_id', $service->id)->orderByDesc('id')->first();
+
+        // Admin cancels Order #1 (which was ordered at 120 TK even though current price is 300 TK)
+        $this->actingAs($admin)
+            ->patch(route('admin.services.submissions.cancel', [$service->id, $sub1->id]))
+            ->assertRedirect();
+
+        $sub1->refresh();
+        $this->assertEquals('Cancelled', $sub1->status);
+        $this->assertNotNull($sub1->refunded_at);
+
+        // Balance must be 80 + 120 = 200 (NOT 80 + 300 = 380)
+        $this->actingAs($user);
+        $this->assertEquals(200.00, total_amount());
+
+        // User received cancellation notification
+        $this->assertTrue(
+            $user->notifications()->get()->contains(fn ($n) => str_contains($n->data['message'] ?? '', 'has been cancelled.'))
+        );
+
+        // Calling cancel again must not double-refund
+        $this->actingAs($admin)
+            ->patch(route('admin.services.submissions.cancel', [$service->id, $sub1->id]))
+            ->assertRedirect();
+
+        $this->actingAs($user);
+        $this->assertEquals(200.00, total_amount());
+
+        // Admin changes price again to 50 TK, then deletes the entire service:
+        // Only unrefunded Order #2 (300 TK) is refunded (NOT 50 TK, and NOT Order #1 again)
+        $this->actingAs($admin)->put(route('admin.services.update', $service->id), [
+            'name' => 'Refund Price Service',
+            'price' => 50,
+            'is_active' => 1,
+            'fields' => [['id' => $service->fields()->first()->id, 'label' => 'Applicant', 'type' => 'text', 'is_required' => 1]],
+        ])->assertRedirect();
+
+        $this->actingAs($admin)
+            ->delete(route('admin.services.destroy', $service->id))
+            ->assertRedirect(route('admin.services.index'));
+
+        $this->actingAs($user);
+        $this->assertEquals(500.00, total_amount());
+        $this->assertEquals(0, $user->notifications()->count());
+        $this->assertEquals(0, $admin->notifications()->count());
+    }
 }

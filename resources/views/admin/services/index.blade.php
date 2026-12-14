@@ -118,6 +118,7 @@
             <table class="table table-light-custom">
                 <thead>
                     <tr>
+                        <th style="min-width: 155px;">Order</th>
                         <th>Service</th>
                         <th>Price (TK)</th>
                         <th>Fields</th>
@@ -130,6 +131,46 @@
                     @forelse ($services as $service)
                         <tr>
                             <td>
+                                <div class="d-flex align-items-center" style="gap: 4px;">
+                                    <form action="{{ route('admin.services.update-order', $service->id) }}" method="POST" class="d-inline">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="direction" value="up">
+                                        <button type="submit"
+                                                class="btn btn-sm btn-outline-secondary px-2 py-1"
+                                                title="Move Up"
+                                                {{ (int) $firstServiceId === (int) $service->id ? 'disabled' : '' }}>
+                                            <i class="fa fa-arrow-up"></i>
+                                        </button>
+                                    </form>
+                                    <form action="{{ route('admin.services.update-order', $service->id) }}" method="POST" class="d-inline">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="direction" value="down">
+                                        <button type="submit"
+                                                class="btn btn-sm btn-outline-secondary px-2 py-1"
+                                                title="Move Down"
+                                                {{ (int) $lastServiceId === (int) $service->id ? 'disabled' : '' }}>
+                                            <i class="fa fa-arrow-down"></i>
+                                        </button>
+                                    </form>
+                                    <form action="{{ route('admin.services.update-order', $service->id) }}" method="POST" class="d-inline-flex align-items-center" style="gap: 4px;">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="number"
+                                               name="sort_order"
+                                               value="{{ $service->sort_order }}"
+                                               min="0"
+                                               class="form-control form-control-sm text-center px-1"
+                                               style="width: 56px; height: 30px;"
+                                               title="Order number">
+                                        <button type="submit" class="btn btn-sm btn-outline-primary px-2 py-1" title="Save Order">
+                                            <i class="fa fa-check"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                            <td>
                                 <div class="d-flex align-items-center" style="gap: 12px;">
                                     @if ($service->icon_path)
                                         <img src="{{ service_media_url($service->icon_path) }}"
@@ -140,10 +181,42 @@
                                             <i class="fa fa-layer-group"></i>
                                         </span>
                                     @endif
-                                    <div>
-                                        <div class="font-weight-bold text-dark">{{ $service->name }}</div>
+                                    <div style="min-width: 180px;">
+                                        <div class="service-name-display d-flex align-items-center" id="nameDisplay{{ $service->id }}" style="gap: 6px;">
+                                            <span class="font-weight-bold text-dark">{{ $service->name }}</span>
+                                            <button type="button"
+                                                    class="btn btn-xs btn-outline-secondary py-0 px-1 btn-toggle-name-edit"
+                                                    data-service-id="{{ $service->id }}"
+                                                    title="Quick edit name">
+                                                <i class="fa fa-pen" style="font-size: 11px;"></i>
+                                            </button>
+                                        </div>
+                                        <form action="{{ route('admin.services.update-name', $service->id) }}"
+                                              method="POST"
+                                              class="service-name-edit-form align-items-center mt-1"
+                                              id="nameEditForm{{ $service->id }}"
+                                              style="display: none; gap: 4px;">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="text"
+                                                   name="name"
+                                                   value="{{ $service->name }}"
+                                                   class="form-control form-control-sm"
+                                                   style="min-width: 140px; height: 30px;"
+                                                   required>
+                                            <button type="submit" class="btn btn-sm btn-primary py-0 px-2" style="height: 30px;" title="Save Name">
+                                                <i class="fa fa-check"></i>
+                                            </button>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-secondary py-0 px-2 btn-cancel-name-edit"
+                                                    data-service-id="{{ $service->id }}"
+                                                    style="height: 30px;"
+                                                    title="Cancel">
+                                                &times;
+                                            </button>
+                                        </form>
                                         @if ($service->tagline)
-                                            <small class="text-muted">{{ $service->tagline }}</small>
+                                            <small class="text-muted d-block">{{ $service->tagline }}</small>
                                         @endif
                                     </div>
                                 </div>
@@ -200,7 +273,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="text-center text-muted py-5">
+                            <td colspan="7" class="text-center text-muted py-5">
                                 No dynamic services created yet. Click <strong>Create New Service</strong> to build your first form!
                             </td>
                         </tr>
@@ -282,10 +355,23 @@
         $('#deleteServiceForm').attr('action', url);
         $('#deleteServiceName').text('"' + name + '"');
         if (submissions > 0) {
-            $('#deleteServiceWarning').text('Warning: This will also delete ' + submissions + ' user submission(s) and their uploaded files.');
+            $('#deleteServiceWarning').text('Warning: This will also delete ' + submissions + ' user submission(s), uploaded files, and notifications, and refund any unrefunded ordered fees back to the users.');
         } else {
-            $('#deleteServiceWarning').text('All configured form fields for this service will also be deleted.');
+            $('#deleteServiceWarning').text('All configured form fields and notifications for this service will also be deleted.');
         }
+    });
+
+    $(document).on('click', '.btn-toggle-name-edit', function () {
+        const id = $(this).data('service-id');
+        $('#nameDisplay' + id).removeClass('d-flex').hide();
+        $('#nameEditForm' + id).css('display', 'flex');
+        $('#nameEditForm' + id + ' input[name="name"]').focus();
+    });
+
+    $(document).on('click', '.btn-cancel-name-edit', function () {
+        const id = $(this).data('service-id');
+        $('#nameEditForm' + id).hide();
+        $('#nameDisplay' + id).addClass('d-flex').show();
     });
 </script>
 @endsection

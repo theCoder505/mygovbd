@@ -96,7 +96,7 @@
             </div>
         </div>
         @php
-            $allDashboardServices = \App\Models\Service::orderBy('id')->get();
+            $allDashboardServices = \App\Models\Service::ordered()->get();
             $activeDashboardServicesCount = $allDashboardServices->where('is_active', true)->count();
             $dashboardNotifications = collect();
             $dashboardUnreadNotificationsCount = 0;

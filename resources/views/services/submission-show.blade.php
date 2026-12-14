@@ -49,7 +49,13 @@
                 <div class="card-body p-4 text-dark">
                     <p class="mb-2"><strong>Service:</strong> {{ $service->name }}</p>
                     <p class="mb-2"><strong>Fee Paid:</strong> <span class="badge badge-info">{{ number_format($submission->amount_charged, 2) }} TK</span></p>
-                    <p class="mb-2"><strong>Status:</strong> <span class="badge {{ $submission->statusBadgeClass() }}">{{ $submission->status }}</span></p>
+                    <p class="mb-2">
+                        <strong>Status:</strong>
+                        <span class="badge {{ $submission->statusBadgeClass() }}">{{ $submission->status }}</span>
+                        @if ($submission->refunded_at)
+                            <span class="badge badge-info ml-1">Refunded</span>
+                        @endif
+                    </p>
                     <p class="mb-0"><strong>Submitted At:</strong> {{ $submission->created_at->format('d M, Y h:i A') }}</p>
                     @if ($submission->reviewed_at)
                         <p class="mb-0 mt-2 small text-muted">

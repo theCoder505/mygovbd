@@ -129,6 +129,9 @@
                             </td>
                             <td>
                                 <span class="badge {{ $submission->statusBadgeClass() }}">{{ $submission->status }}</span>
+                                @if ($submission->refunded_at)
+                                    <span class="badge badge-info d-block mt-1">Refunded</span>
+                                @endif
                             </td>
                             <td style="max-width: 220px;">
                                 @if ($submission->admin_note)
@@ -155,6 +158,18 @@
                                        class="btn btn-sm btn-primary">
                                         <i class="fa fa-eye mr-1"></i> Check / Result
                                     </a>
+                                    @if ($submission->status !== 'Cancelled')
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-warning btn-cancel-submission"
+                                                data-toggle="modal"
+                                                data-target="#cancelSubmissionModal"
+                                                data-url="{{ route('admin.services.submissions.cancel', [$service->id, $submission->id]) }}"
+                                                data-id="{{ $submission->id }}"
+                                                data-user="{{ $submission->user->name ?? 'User' }}"
+                                                data-amount="{{ number_format((float) $submission->amount_charged, 2) }}">
+                                            <i class="fa fa-ban mr-1"></i> Cancel
+                                        </button>
+                                    @endif
                                     <button type="button"
                                             class="btn btn-sm btn-danger btn-delete-submission"
                                             data-toggle="modal"
@@ -200,7 +215,7 @@
                 </button>
             </div>
             <div class="modal-body">
-                Are you sure you want to delete submission <strong id="deleteSubmissionLabel"></strong>? Any uploaded files for this submission will also be removed.
+                Are you sure you want to delete submission <strong id="deleteSubmissionLabel"></strong>? Any uploaded files, notifications, and unrefunded ordered fee will also be handled/removed.
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
@@ -208,6 +223,34 @@
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="btn btn-danger">Yes, Delete Submission</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Cancel Result Confirmation Modal -->
+<div class="modal fade" id="cancelSubmissionModal" tabindex="-1" role="dialog" aria-labelledby="cancelSubmissionModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content text-dark">
+            <div class="modal-header">
+                <h5 class="modal-title text-dark" id="cancelSubmissionModalLabel">
+                    <i class="fa fa-ban text-warning mr-2"></i>Confirm Cancel Result
+                </h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                Are you sure you want to cancel result <strong id="cancelSubmissionLabel"></strong>?
+                <p class="text-muted small mb-0 mt-2" id="cancelSubmissionRefundNote"></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                <form id="cancelSubmissionForm" method="POST" action="">
+                    @csrf
+                    @method('PATCH')
+                    <button type="submit" class="btn btn-warning">Yes, Cancel &amp; Refund</button>
                 </form>
             </div>
         </div>
@@ -223,6 +266,20 @@
         const user = $(this).data('user');
         $('#deleteSubmissionForm').attr('action', url);
         $('#deleteSubmissionLabel').text('#' + id + ' (' + user + ')');
+    });
+
+    $(document).on('click', '.btn-cancel-submission', function () {
+        const url = $(this).data('url');
+        const id = $(this).data('id');
+        const user = $(this).data('user');
+        const amount = parseFloat($(this).data('amount')) || 0;
+        $('#cancelSubmissionForm').attr('action', url);
+        $('#cancelSubmissionLabel').text('#' + id + ' (' + user + ')');
+        if (amount > 0) {
+            $('#cancelSubmissionRefundNote').text('The ordered fee of ' + amount.toFixed(2) + ' TK will be returned to the user wallet.');
+        } else {
+            $('#cancelSubmissionRefundNote').text('No fee was charged for this submission.');
+        }
     });
 </script>
 @endsection

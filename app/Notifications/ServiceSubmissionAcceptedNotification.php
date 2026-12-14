@@ -30,6 +30,7 @@ class ServiceSubmissionAcceptedNotification extends Notification
         $message = match ($status) {
             'Completed' => "Your application for {$serviceName} has been accepted.",
             'Rejected' => "Your application for {$serviceName} has been rejected.",
+            'Cancelled' => "Your application for {$serviceName} has been cancelled.",
             'In Review' => "Your application for {$serviceName} is in review.",
             default => "Your application for {$serviceName} status updated to {$status}.",
         };

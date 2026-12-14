@@ -52,13 +52,20 @@ class Service extends Model
         'icon_path',
         'price',
         'is_active',
+        'sort_order',
         'created_by',
     ];
 
     protected $casts = [
         'price' => 'decimal:2',
         'is_active' => 'boolean',
+        'sort_order' => 'integer',
     ];
+
+    public function scopeOrdered($query)
+    {
+        return $query->orderBy('sort_order', 'asc')->orderBy('id', 'asc');
+    }
 
     public function fields(): HasMany
     {
