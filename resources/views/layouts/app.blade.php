@@ -26,7 +26,7 @@
 <body>
     <div class="dashboard-main-wrapper">
         @include('layouts.dashboard-header')
-        @include('layouts.sidebars.laft-sidebar')
+        @include('layouts.sidebars.left-sidebar')
         <div class="dashboard-wrapper">
             <div class="dashboard-ecommerce">
                 <div class="container-fluid dashboard-content ">
