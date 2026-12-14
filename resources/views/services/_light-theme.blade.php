@@ -30,6 +30,9 @@
         background-color: #f8fafc !important;
         border-bottom: 1px solid #e2e8f0 !important;
         color: #0f172a !important;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
     }
 
     .dashboard-wrapper .card-body {

@@ -44954,6 +44954,9 @@ a.text-googleplus:focus,a.text-googleplus:hover{
     white-space:nowrap;
     padding:11px 20px
 }
+.special_td {
+	min-width: 150px;
+}
 @media (min-width:990px){
     .dashboard-header .navbar .navbar-right-top{
         order:3
@@ -48092,7 +48095,7 @@ form.dropzone{
         margin-left:0
     }
     .nav-left-sidebar .navbar-toggler{
-        background:#3b3f5c
+        background:#fff;
     }
     .docs-content{
         padding:30px 20px
@@ -53239,6 +53242,9 @@ a.fc-more:hover{
 .input-group [data-toggle=datetimepicker]{
     cursor:pointer
 }
+.dashboard-ecommerce {
+	padding-bottom: 50px;
+}
 @font-face{
     font-family:summernote;
     font-style:normal;
@@ -55169,7 +55175,7 @@ not(pre)>code[class*=language-]{
 }
 @media only screen and (max-width:992px){
     .nav-left-sidebar .navbar-toggler{
-        background:#3b3f5c
+        background:#fff
     }
     .product-slider{
         padding:30px 10px
@@ -55183,7 +55189,7 @@ not(pre)>code[class*=language-]{
 }
 @media only screen and (min-width:768px) and (max-width:991.98px){
     .nav-left-sidebar .navbar-toggler{
-        background:#3b3f5c
+        background:#fff
     }
     .nav-left-sidebar .navbar{
         padding:14px
@@ -55202,7 +55208,7 @@ not(pre)>code[class*=language-]{
         margin-left:0
     }
     .nav-left-sidebar .navbar-toggler{
-        background:#3b3f5c
+        background:#fff
     }
     .dashboard-influence .card-footer-item{
         padding:11px 54px
@@ -55226,7 +55232,7 @@ not(pre)>code[class*=language-]{
 }
 @media only screen and (max-width:768px){
     .nav-left-sidebar .navbar-toggler{
-        background:#3b3f5c
+        background:#fff
     }
     .nav-left-sidebar .navbar{
         padding:14px
@@ -55245,7 +55251,7 @@ not(pre)>code[class*=language-]{
         margin-left:0
     }
     .nav-left-sidebar .navbar-toggler{
-        background:#3b3f5c
+        background:#fff
     }
     .dashboard-influence .card-footer-item{
         padding:11px 54px
@@ -55282,7 +55288,7 @@ not(pre)>code[class*=language-]{
         color:#fff
     }
     .nav-left-sidebar .navbar-toggler{
-        background:#3b3f5c
+        background:#fff
     }
     .aside-header .navbar-toggle{
         display:block

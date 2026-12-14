@@ -24,6 +24,32 @@
         color: #4f46e5;
         border: 1px solid #c7d2fe;
     }
+    .service-drag-row {
+        transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+    .service-drag-row.is-dragging {
+        opacity: 0.45;
+        background-color: #eef2ff !important;
+    }
+    .service-drag-row.drag-over-row {
+        box-shadow: inset 0 2px 0 0 #4f46e5;
+    }
+    .drag-handle {
+        cursor: grab;
+        color: #64748b;
+        padding: 4px 6px;
+        border-radius: 4px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .drag-handle:hover {
+        background-color: #e2e8f0;
+        color: #0f172a;
+    }
+    .drag-handle:active {
+        cursor: grabbing;
+    }
 </style>
 @endsection
 
@@ -85,13 +111,6 @@
             </div>
         </div>
 
-        @if (session('success'))
-            <div class="alert alert-success">{{ session('success') }}</div>
-        @endif
-        @if (session('error'))
-            <div class="alert alert-danger">{{ session('error') }}</div>
-        @endif
-
         <form method="GET" action="{{ route('admin.services.index') }}" class="row align-items-end mb-3">
             <div class="col-md-6 mb-2">
                 <label class="form-label text-dark">Search</label>
@@ -114,11 +133,27 @@
             </div>
         </form>
 
+        @if ($services->count() > 1)
+            <div class="d-flex flex-wrap justify-content-between align-items-center p-2 px-3 mb-3 rounded light-surface" style="gap: 10px;">
+                <small class="text-muted" id="orderStatusText">
+                    Drag and drop rows to arrange services, then click <strong>Save Order</strong>.
+                </small>
+                <form id="saveServicesOrderForm" action="{{ route('admin.services.save-order') }}" method="POST" class="d-inline">
+                    @csrf
+                    @method('PATCH')
+                    <div id="orderedIdsInputs"></div>
+                    <button type="submit" id="saveServicesOrderBtn" class="btn btn-sm btn-primary" disabled>
+                        <i class="fa fa-save mr-1"></i> Save Order
+                    </button>
+                </form>
+            </div>
+        @endif
+
         <div class="table-responsive">
             <table class="table table-light-custom">
                 <thead>
                     <tr>
-                        <th style="min-width: 155px;">Order</th>
+                        <th style="width: 64px;">Order</th>
                         <th>Service</th>
                         <th>Price (TK)</th>
                         <th>Fields</th>
@@ -127,48 +162,13 @@
                         <th>Actions</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="servicesTableBody">
                     @forelse ($services as $service)
-                        <tr>
-                            <td>
-                                <div class="d-flex align-items-center" style="gap: 4px;">
-                                    <form action="{{ route('admin.services.update-order', $service->id) }}" method="POST" class="d-inline">
-                                        @csrf
-                                        @method('PATCH')
-                                        <input type="hidden" name="direction" value="up">
-                                        <button type="submit"
-                                                class="btn btn-sm btn-outline-secondary px-2 py-1"
-                                                title="Move Up"
-                                                {{ (int) $firstServiceId === (int) $service->id ? 'disabled' : '' }}>
-                                            <i class="fa fa-arrow-up"></i>
-                                        </button>
-                                    </form>
-                                    <form action="{{ route('admin.services.update-order', $service->id) }}" method="POST" class="d-inline">
-                                        @csrf
-                                        @method('PATCH')
-                                        <input type="hidden" name="direction" value="down">
-                                        <button type="submit"
-                                                class="btn btn-sm btn-outline-secondary px-2 py-1"
-                                                title="Move Down"
-                                                {{ (int) $lastServiceId === (int) $service->id ? 'disabled' : '' }}>
-                                            <i class="fa fa-arrow-down"></i>
-                                        </button>
-                                    </form>
-                                    <form action="{{ route('admin.services.update-order', $service->id) }}" method="POST" class="d-inline-flex align-items-center" style="gap: 4px;">
-                                        @csrf
-                                        @method('PATCH')
-                                        <input type="number"
-                                               name="sort_order"
-                                               value="{{ $service->sort_order }}"
-                                               min="0"
-                                               class="form-control form-control-sm text-center px-1"
-                                               style="width: 56px; height: 30px;"
-                                               title="Order number">
-                                        <button type="submit" class="btn btn-sm btn-outline-primary px-2 py-1" title="Save Order">
-                                            <i class="fa fa-check"></i>
-                                        </button>
-                                    </form>
-                                </div>
+                        <tr class="service-drag-row" data-service-id="{{ $service->id }}" draggable="true">
+                            <td class="text-center">
+                                <span class="drag-handle" title="Drag to reorder">
+                                    <i class="fas fa-grip-vertical"></i>
+                                </span>
                             </td>
                             <td>
                                 <div class="d-flex align-items-center" style="gap: 12px;">
@@ -181,43 +181,43 @@
                                             <i class="fa fa-layer-group"></i>
                                         </span>
                                     @endif
-                                    <div style="min-width: 180px;">
-                                        <div class="service-name-display d-flex align-items-center" id="nameDisplay{{ $service->id }}" style="gap: 6px;">
-                                            <span class="font-weight-bold text-dark">{{ $service->name }}</span>
+                                    <div style="min-width: 190px;">
+                                        <div class="service-tagline-display d-flex align-items-center" id="taglineDisplay{{ $service->id }}" style="gap: 6px;">
+                                            <span class="font-weight-bold {{ $service->tagline ? 'text-dark' : 'text-muted font-italic' }}" style="font-size: 15px;">
+                                                {{ $service->tagline ?: 'No short tagline' }}
+                                            </span>
                                             <button type="button"
-                                                    class="btn btn-xs btn-outline-secondary py-0 px-1 btn-toggle-name-edit"
+                                                    class="btn btn-xs btn-outline-secondary py-0 px-1 btn-toggle-tagline-edit"
                                                     data-service-id="{{ $service->id }}"
-                                                    title="Quick edit name">
+                                                    title="Quick edit short tagline">
                                                 <i class="fa fa-pen" style="font-size: 11px;"></i>
                                             </button>
                                         </div>
-                                        <form action="{{ route('admin.services.update-name', $service->id) }}"
+                                        <form action="{{ route('admin.services.update-tagline', $service->id) }}"
                                               method="POST"
-                                              class="service-name-edit-form align-items-center mt-1"
-                                              id="nameEditForm{{ $service->id }}"
+                                              class="service-tagline-edit-form align-items-center mt-1"
+                                              id="taglineEditForm{{ $service->id }}"
                                               style="display: none; gap: 4px;">
                                             @csrf
                                             @method('PATCH')
                                             <input type="text"
-                                                   name="name"
-                                                   value="{{ $service->name }}"
+                                                   name="tagline"
+                                                   value="{{ $service->tagline ?? '' }}"
+                                                   placeholder="Short tagline..."
                                                    class="form-control form-control-sm"
-                                                   style="min-width: 140px; height: 30px;"
-                                                   required>
-                                            <button type="submit" class="btn btn-sm btn-primary py-0 px-2" style="height: 30px;" title="Save Name">
+                                                   style="min-width: 150px; height: 30px;">
+                                            <button type="submit" class="btn btn-sm btn-primary py-0 px-2" style="height: 30px;" title="Save Tagline">
                                                 <i class="fa fa-check"></i>
                                             </button>
                                             <button type="button"
-                                                    class="btn btn-sm btn-outline-secondary py-0 px-2 btn-cancel-name-edit"
+                                                    class="btn btn-sm btn-outline-secondary py-0 px-2 btn-cancel-tagline-edit"
                                                     data-service-id="{{ $service->id }}"
                                                     style="height: 30px;"
                                                     title="Cancel">
                                                 &times;
                                             </button>
                                         </form>
-                                        @if ($service->tagline)
-                                            <small class="text-muted d-block">{{ $service->tagline }}</small>
-                                        @endif
+                                        <small class="text-muted d-block">{{ $service->name }}</small>
                                     </div>
                                 </div>
                             </td>
@@ -284,9 +284,8 @@
 
         <div class="d-flex justify-content-between align-items-center flex-wrap mt-3">
             <small class="text-muted">
-                Showing {{ $services->firstItem() ?? 0 }} to {{ $services->lastItem() ?? 0 }} of {{ $services->total() }} services
+                Showing {{ $services->count() }} {{ \Illuminate\Support\Str::plural('service', $services->count()) }}
             </small>
-            {{ $services->links('pagination::bootstrap-5') }}
         </div>
     </div>
 </div>
@@ -355,23 +354,122 @@
         $('#deleteServiceForm').attr('action', url);
         $('#deleteServiceName').text('"' + name + '"');
         if (submissions > 0) {
-            $('#deleteServiceWarning').text('Warning: This will also delete ' + submissions + ' user submission(s), uploaded files, and notifications, and refund any unrefunded ordered fees back to the users.');
+            $('#deleteServiceWarning').text('Only the service and its form fields will be deleted. Existing ' + submissions + ' submission(s), notifications, and user balances will remain intact.');
         } else {
-            $('#deleteServiceWarning').text('All configured form fields and notifications for this service will also be deleted.');
+            $('#deleteServiceWarning').text('The service and its configured form fields will be deleted.');
         }
     });
 
-    $(document).on('click', '.btn-toggle-name-edit', function () {
+    $(document).on('click', '.btn-toggle-tagline-edit', function () {
         const id = $(this).data('service-id');
-        $('#nameDisplay' + id).removeClass('d-flex').hide();
-        $('#nameEditForm' + id).css('display', 'flex');
-        $('#nameEditForm' + id + ' input[name="name"]').focus();
+        $('#taglineDisplay' + id).removeClass('d-flex').hide();
+        $('#taglineEditForm' + id).css('display', 'flex');
+        $('#taglineEditForm' + id + ' input[name="tagline"]').focus();
     });
 
-    $(document).on('click', '.btn-cancel-name-edit', function () {
+    $(document).on('click', '.btn-cancel-tagline-edit', function () {
         const id = $(this).data('service-id');
-        $('#nameEditForm' + id).hide();
-        $('#nameDisplay' + id).addClass('d-flex').show();
+        $('#taglineEditForm' + id).hide();
+        $('#taglineDisplay' + id).addClass('d-flex').show();
     });
+
+    (function () {
+        const tbody = document.getElementById('servicesTableBody');
+        const saveBtn = document.getElementById('saveServicesOrderBtn');
+        const saveForm = document.getElementById('saveServicesOrderForm');
+        const inputsWrap = document.getElementById('orderedIdsInputs');
+        const statusText = document.getElementById('orderStatusText');
+
+        if (!tbody || !saveBtn || !saveForm || !inputsWrap) {
+            return;
+        }
+
+        function getRows() {
+            return Array.from(tbody.querySelectorAll('tr[data-service-id]'));
+        }
+
+        const initialIds = getRows().map(row => row.dataset.serviceId).join(',');
+
+        function syncOrderUi() {
+            const rows = getRows();
+            const currentIds = rows.map(row => row.dataset.serviceId).join(',');
+            const hasChanged = currentIds !== initialIds;
+            saveBtn.disabled = !hasChanged;
+
+            if (statusText) {
+                if (hasChanged) {
+                    statusText.innerHTML = '<span class="text-primary font-weight-bold">Order changed. Click Save Order to apply.</span>';
+                } else {
+                    statusText.innerHTML = 'Drag and drop rows to arrange services, then click <strong>Save Order</strong>.';
+                }
+            }
+        }
+
+        let draggedRow = null;
+
+        tbody.addEventListener('dragstart', function (e) {
+            if (e.target.closest('input, button, a, select, textarea')) {
+                e.preventDefault();
+                return;
+            }
+            const row = e.target.closest('tr.service-drag-row');
+            if (!row) {
+                return;
+            }
+            draggedRow = row;
+            row.classList.add('is-dragging');
+            if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', row.dataset.serviceId || '');
+            }
+        });
+
+        tbody.addEventListener('dragover', function (e) {
+            e.preventDefault();
+            if (!draggedRow) {
+                return;
+            }
+            const targetRow = e.target.closest('tr.service-drag-row');
+            if (!targetRow || targetRow === draggedRow) {
+                return;
+            }
+
+            const rect = targetRow.getBoundingClientRect();
+            const insertAfter = (e.clientY - rect.top) > (rect.height / 2);
+            if (insertAfter) {
+                tbody.insertBefore(draggedRow, targetRow.nextElementSibling);
+            } else {
+                tbody.insertBefore(draggedRow, targetRow);
+            }
+        });
+
+        tbody.addEventListener('drop', function (e) {
+            e.preventDefault();
+            if (draggedRow) {
+                syncOrderUi();
+            }
+        });
+
+        tbody.addEventListener('dragend', function () {
+            if (draggedRow) {
+                draggedRow.classList.remove('is-dragging');
+                draggedRow = null;
+                syncOrderUi();
+            }
+        });
+
+        saveForm.addEventListener('submit', function () {
+            inputsWrap.innerHTML = '';
+            getRows().forEach(row => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'ordered_ids[]';
+                input.value = row.dataset.serviceId;
+                inputsWrap.appendChild(input);
+            });
+        });
+
+        syncOrderUi();
+    })();
 </script>
 @endsection

@@ -44,22 +44,17 @@ class ServiceController extends Controller
             ->when($status === 'active', fn ($q) => $q->where('is_active', true))
             ->when($status === 'disabled', fn ($q) => $q->where('is_active', false))
             ->ordered()
-            ->paginate(12)
-            ->withQueryString();
+            ->get();
 
         $totalServices = Service::count();
         $activeServices = Service::where('is_active', true)->count();
-        $firstServiceId = Service::ordered()->value('id');
-        $lastServiceId = Service::ordered()->get(['id'])->last()?->id;
 
         return view('admin.services.index', compact(
             'services',
             'search',
             'status',
             'totalServices',
-            'activeServices',
-            'firstServiceId',
-            'lastServiceId'
+            'activeServices'
         ));
     }
 
@@ -209,6 +204,22 @@ class ServiceController extends Controller
         return back()->with('success', "Service name updated to \"{$service->name}\".");
     }
 
+    public function updateTagline(Request $request, Service $service)
+    {
+        $this->ensureAdmin();
+
+        $data = $request->validate([
+            'tagline' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $tagline = isset($data['tagline']) ? trim((string) $data['tagline']) : null;
+        $service->update([
+            'tagline' => $tagline === '' ? null : $tagline,
+        ]);
+
+        return back()->with('success', 'Short tagline updated successfully.');
+    }
+
     public function updateOrder(Request $request, Service $service)
     {
         $this->ensureAdmin();
@@ -257,6 +268,48 @@ class ServiceController extends Controller
         return back()->with('success', "Order updated for \"{$service->name}\".");
     }
 
+    public function saveOrder(Request $request)
+    {
+        $this->ensureAdmin();
+
+        $data = $request->validate([
+            'ordered_ids' => ['required', 'array', 'min:1'],
+            'ordered_ids.*' => ['required', 'integer', 'exists:services,id'],
+        ]);
+
+        $orderedIds = array_values(array_unique(array_map('intval', $data['ordered_ids'])));
+
+        DB::transaction(function () use ($orderedIds) {
+            $allServices = Service::ordered()->lockForUpdate()->get()->values();
+
+            // Normalize global sort_order 1..N first so slot assignment is always clean
+            $slotById = [];
+            foreach ($allServices as $index => $item) {
+                $slot = $index + 1;
+                if ((int) $item->sort_order !== $slot) {
+                    $item->update(['sort_order' => $slot]);
+                }
+                $slotById[(int) $item->id] = $slot;
+            }
+
+            $targetSlots = [];
+            foreach ($orderedIds as $id) {
+                if (isset($slotById[$id])) {
+                    $targetSlots[] = $slotById[$id];
+                }
+            }
+            sort($targetSlots);
+
+            foreach ($orderedIds as $position => $id) {
+                if (isset($targetSlots[$position])) {
+                    Service::where('id', $id)->update(['sort_order' => $targetSlots[$position]]);
+                }
+            }
+        });
+
+        return back()->with('success', 'Service order saved successfully.');
+    }
+
     public function toggleAll(Request $request)
     {
         $this->ensureAdmin();
@@ -278,37 +331,17 @@ class ServiceController extends Controller
         $this->ensureAdmin();
 
         $serviceName = $service->name;
-        $filesToDelete = [];
+        $iconPath = $service->icon_path;
 
-        if ($service->icon_path) {
-            $filesToDelete[] = $service->icon_path;
+        $service->delete();
+
+        if ($iconPath && Storage::disk('public')->exists($iconPath)) {
+            Storage::disk('public')->delete($iconPath);
         }
-
-        $submissions = $service->submissions()->get();
-        foreach ($submissions as $submission) {
-            $filesToDelete = array_merge($filesToDelete, $this->extractSubmissionFiles($submission));
-        }
-
-        DB::transaction(function () use ($service, $submissions) {
-            foreach ($submissions as $submission) {
-                $submission->refundToUser();
-            }
-
-            $service->delete();
-        });
-
-        foreach (array_unique(array_filter($filesToDelete)) as $path) {
-            if (Storage::disk('public')->exists($path)) {
-                Storage::disk('public')->delete($path);
-            }
-        }
-
-        Storage::disk('public')->deleteDirectory("service-submissions/{$service->id}");
-        Storage::disk('public')->deleteDirectory("service-results/{$service->id}");
 
         return redirect()
             ->route('admin.services.index')
-            ->with('success', "Service \"{$serviceName}\" and all related data have been deleted.");
+            ->with('success', "Service \"{$serviceName}\" has been deleted.");
     }
 
     public function submissions(Request $request, Service $service)

@@ -6,7 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Certificate</title>
     <style>
-        *, *::before, *::after {
+        *,
+        *::before,
+        *::after {
             box-sizing: border-box;
         }
 
@@ -279,7 +281,9 @@
         }
 
         @media print {
-            html, body {
+
+            html,
+            body {
                 min-width: 0;
                 overflow: visible;
             }
@@ -387,7 +391,8 @@
                 <tr>
                     <td>Superintendent of Police<br>District Special Branch {{ $record->district }}</td>
                     <td class="signature-center">Seal.</td>
-                    <td class="signature-right">Officer-in-Charge.<br>{{ $record->police_station }} Police Station.</td>
+                    <td class="signature-right">Officer-in-Charge.<br>{{ $record->police_station }} Police Station.
+                    </td>
                 </tr>
             </table>
 
@@ -400,16 +405,19 @@
     </main>
 
     <!-- ডান পাশের ফ্লোটিং Accessibility বাটন -->
-    <button type="button" class="accessibility-float-btn" title="Accessibility Options" aria-label="Accessibility Options">
+    <button type="button" class="accessibility-float-btn" title="Accessibility Options"
+        aria-label="Accessibility Options">
         <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm9 7h-6v13h-2v-6h-2v6H9V9H3V7h18v2z" style="display:none"/>
-            <path d="M10.5 4.5a1.75 1.75 0 1 1 3.5 0 1.75 1.75 0 0 1-3.5 0zM9 8.5c0-.83.67-1.5 1.5-1.5h2c.83 0 1.5.67 1.5 1.5v4h3.25a1 1 0 0 1 .93.63l1.5 3.75a1 1 0 1 1-1.86.74L16.57 14.5H11.5a2.5 2.5 0 0 1-2.5-2.5V8.5zm-1.15 4.35a4.5 4.5 0 1 0 7.5 3.65h2.02a6.5 6.5 0 1 1-9.52-5.73v2.08z"/>
+            <path d="M12 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm9 7h-6v13h-2v-6h-2v6H9V9H3V7h18v2z" style="display:none" />
+            <path
+                d="M10.5 4.5a1.75 1.75 0 1 1 3.5 0 1.75 1.75 0 0 1-3.5 0zM9 8.5c0-.83.67-1.5 1.5-1.5h2c.83 0 1.5.67 1.5 1.5v4h3.25a1 1 0 0 1 .93.63l1.5 3.75a1 1 0 1 1-1.86.74L16.57 14.5H11.5a2.5 2.5 0 0 1-2.5-2.5V8.5zm-1.15 4.35a4.5 4.5 0 1 0 7.5 3.65h2.02a6.5 6.5 0 1 1-9.52-5.73v2.08z" />
         </svg>
     </button>
 
     <footer class="site-footer">
-        <p>Copyright © 2016-2026 all rights reserved by <a style="color:#2370c2" href="https://www.police.gov.bd"
-                target="_blank" aria-label="All rights reserved by Bangladesh Police">Bangladesh
+        <p>Copyright © 2016-{{ now()->format('y') }} all rights reserved by <a style="color:#2370c2"
+                href="https://www.police.gov.bd" target="_blank"
+                aria-label="All rights reserved by Bangladesh Police">Bangladesh
                 Police</a> &amp; <a style="color:#2370c2" href="https://www.a2i.pmo.gov.bd" target="_blank">a2i</a>.
             Maintained by <a style="color:#2370c2" href="https://www.perkyrabbit.com" target="_blank"
                 aria-label="Maintained by Perky Rabbit Corporation Ltd">Perky Rabbit

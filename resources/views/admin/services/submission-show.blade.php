@@ -22,7 +22,7 @@
         <h3 class="mb-0 text-dark">{{ $service->name }}</h3>
         <small class="text-muted">Submitted on {{ $submission->created_at->format('d M, Y h:i A') }}</small>
     </div>
-    <div class="d-flex" style="gap: 8px;">
+    <div class="d-flex flex-wrap" style="gap: 8px;">
         <a href="{{ route('admin.services.submissions', $service->id) }}" class="btn btn-outline-secondary btn-sm">
             <i class="fa fa-arrow-left mr-1"></i> Back to Results
         </a>
@@ -46,12 +46,9 @@
     </div>
 </div>
 
-@if (session('success'))
-    <div class="alert alert-success">{{ session('success') }}</div>
-@endif
 @if ($errors->any())
-    <div class="alert alert-danger">
-        <ul class="mb-0">
+    <div class="text-danger small mb-3">
+        <ul class="mb-0 pl-3">
             @foreach ($errors->all() as $err)
                 <li>{{ $err }}</li>
             @endforeach

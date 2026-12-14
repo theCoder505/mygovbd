@@ -266,8 +266,8 @@
                                                 @if ($svc->icon_path)
                                                     <img src="{{ service_media_url($svc->icon_path) }}" alt="{{ $svc->name }}" style="width: 42px; height: 42px; object-fit: cover; border-radius: 8px;">
                                                 @else
-                                                    <span class="d-inline-flex align-items-center justify-content-center rounded" style="width: 42px; height: 42px; background: rgba(89,105,255,0.2); color: #8ea0ff;">
-                                                        <i class="fas fa-concierge-bell"></i>
+                                                    <span class="d-inline-flex align-items-center justify-content-center rounded" style="width: 42px; height: 42px; background: rgba(89,105,255,0.2); color: #8ea0ff; border: 1px solid rgba(89,105,255,0.35);">
+                                                        <i class="fa fa-layer-group"></i>
                                                     </span>
                                                 @endif
                                                 <div style="flex: 1; min-width: 0;">

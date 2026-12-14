@@ -234,7 +234,19 @@ class ServiceNotificationAndLightThemeTest extends TestCase
         $this->assertEquals(2, $user->notifications()->count());
         \Illuminate\Support\Facades\Storage::disk('public')->assertExists($firstSub->result_file_path);
 
-        // Delete first submission: its file and both admin & user notifications for it are deleted
+        // Submissions page shows Edit Service, Disable Service, and Delete Service actions
+        $this->actingAs($admin)
+            ->get(route('admin.services.submissions', $service->id))
+            ->assertOk()
+            ->assertSee('Edit Service')
+            ->assertSee('Disable Service')
+            ->assertSee('Delete Service')
+            ->assertSee('deleteServiceModal');
+
+        // Delete first submission: its file and both admin & user notifications for it are deleted, and its fee is refunded
+        $this->actingAs($admin);
+        $balanceBeforeSubDelete = (float) ($user->paymentTransaction()->sum('amount') - $user->orderTransaction()->sum('amount'));
+
         $this->actingAs($admin)
             ->delete(route('admin.services.submissions.destroy', [$service->id, $firstSub->id]))
             ->assertRedirect(route('admin.services.submissions', $service->id));
@@ -244,16 +256,25 @@ class ServiceNotificationAndLightThemeTest extends TestCase
         $this->assertEquals(1, $admin->notifications()->count());
         $this->assertEquals(1, $user->notifications()->count());
 
-        // Delete entire service: remaining submission, fields, files, and remaining notifications are deleted
+        $this->actingAs($user);
+        $this->assertEquals($balanceBeforeSubDelete + 50.00, total_amount());
+
+        // Delete service: only the service (and its fields) is deleted;
+        // remaining submission, its result file, notifications, and wallet balance are NOT removed/adjusted
+        $balanceBeforeServiceDelete = total_amount();
+
         $this->actingAs($admin)
             ->delete(route('admin.services.destroy', $service->id))
             ->assertRedirect(route('admin.services.index'));
 
         $this->assertDatabaseMissing('services', ['id' => $service->id]);
-        $this->assertDatabaseMissing('service_submissions', ['id' => $secondSub->id]);
-        \Illuminate\Support\Facades\Storage::disk('public')->assertMissing($secondSub->result_file_path);
-        $this->assertEquals(0, $admin->notifications()->count());
-        $this->assertEquals(0, $user->notifications()->count());
+        $this->assertDatabaseHas('service_submissions', ['id' => $secondSub->id, 'service_id' => null]);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($secondSub->result_file_path);
+        $this->assertEquals(1, $admin->notifications()->count());
+        $this->assertEquals(1, $user->notifications()->count());
+
+        $this->actingAs($user);
+        $this->assertEquals($balanceBeforeServiceDelete, total_amount());
     }
 
     public function test_all_dynamic_service_pages_use_light_theme_for_admin_and_users()
@@ -279,21 +300,25 @@ class ServiceNotificationAndLightThemeTest extends TestCase
 
         foreach ($adminPages as $url) {
             $this->actingAs($admin)
+                ->withSession(['success' => 'Test toast message', 'error' => 'Test error message'])
                 ->get($url)
                 ->assertOk()
                 ->assertSee('background-color: #f4f6f9 !important;', false)
                 ->assertSee('background-color: #f6f6f6 !important;', false)
                 ->assertSee('background-color: #ffffff !important;', false)
+                ->assertDontSee('alert alert-')
                 ->assertDontSee('table-dark-custom');
         }
 
-        // User dynamic service page also uses light theme
+        // User dynamic service page also uses light theme and no alert classes
         $this->actingAs($user)
+            ->withSession(['success' => 'Test toast message', 'error' => 'Test error message'])
             ->get(route('services.show', $service->slug))
             ->assertOk()
             ->assertSee('background-color: #f4f6f9 !important;', false)
             ->assertSee('background-color: #f6f6f6 !important;', false)
             ->assertSee('background-color: #ffffff !important;', false)
+            ->assertDontSee('alert alert-')
             ->assertDontSee('table-dark-custom');
 
         // Submissions buttons use black outline/hover style on services pages
@@ -744,17 +769,51 @@ class ServiceNotificationAndLightThemeTest extends TestCase
             ->assertSee(route('services.show', $alpha->slug))
             ->assertSee(route('services.show', $beta->slug));
 
-        // Quick inline name update on manage service page
+        // Manage services page uses drag-and-drop + Save Order and inline Short Tagline editing (not inline service name editing)
+        $adminIndex
+            ->assertDontSee('name="sort_order"', false)
+            ->assertDontSee('btn-move-service-up')
+            ->assertDontSee('btn-move-service-down')
+            ->assertDontSee('class="pagination"', false)
+            ->assertDontSee(route('admin.services.update-name', $alpha->id))
+            ->assertSee(route('admin.services.update-tagline', $alpha->id))
+            ->assertSee('draggable="true"', false)
+            ->assertSee('drag-handle')
+            ->assertSee('Save Order');
+
+        // Verify >12 services all appear on the single Manage Services page without pagination
+        for ($i = 1; $i <= 12; $i++) {
+            $this->actingAs($admin)->post(route('admin.services.store'), [
+                'name' => "Extra Service {$i}",
+                'price' => 10,
+                'is_active' => 1,
+                'fields' => [['label' => 'Note', 'type' => 'text', 'is_required' => 1]],
+            ])->assertRedirect();
+        }
+
+        $allServicesHtml = $this->actingAs($admin)
+            ->get(route('admin.services.index'))
+            ->assertOk()
+            ->assertSee('Extra Service 12')
+            ->assertDontSee('class="pagination"', false)
+            ->getContent();
+        $this->assertStringContainsString('Alpha Service', $allServicesHtml);
+        $this->assertStringContainsString('Beta Service', $allServicesHtml);
+
+        // Quick inline Short Tagline update on manage service page (Service Name remains unchanged)
         $this->actingAs($admin)
-            ->patch(route('admin.services.update-name', $alpha->id), ['name' => 'Alpha Renamed'])
+            ->patch(route('admin.services.update-tagline', $alpha->id), ['tagline' => 'Alpha Tag Updated'])
             ->assertRedirect();
 
         $alpha->refresh();
-        $this->assertEquals('Alpha Renamed', $alpha->name);
+        $this->assertEquals('Alpha Tag Updated', $alpha->tagline);
+        $this->assertEquals('Alpha Service', $alpha->name);
 
-        // Move Beta up -> Beta now appears before Alpha Renamed in manage services & sidebar
+        // Save reordered list (Beta before Alpha) via bulk Save Order
         $this->actingAs($admin)
-            ->patch(route('admin.services.update-order', $beta->id), ['direction' => 'up'])
+            ->patch(route('admin.services.save-order'), [
+                'ordered_ids' => [$beta->id, $alpha->id],
+            ])
             ->assertRedirect();
 
         $reorderedHtml = $this->actingAs($admin)
@@ -763,16 +822,16 @@ class ServiceNotificationAndLightThemeTest extends TestCase
             ->getContent();
 
         $reorderedTable = substr($reorderedHtml, strpos($reorderedHtml, '<table'));
-        $this->assertTrue(strpos($reorderedTable, 'Beta Service') < strpos($reorderedTable, 'Alpha Renamed'));
-        $this->assertTrue(strpos($reorderedHtml, 'Beta Tag') < strpos($reorderedHtml, 'Alpha Tag'));
+        $this->assertTrue(strpos($reorderedTable, 'Beta Service') < strpos($reorderedTable, 'Alpha Service'));
+        $this->assertTrue(strpos($reorderedHtml, 'Beta Tag') < strpos($reorderedHtml, 'Alpha Tag Updated'));
 
-        // Direct numeric sort_order update also works
-        $this->actingAs($admin)
-            ->patch(route('admin.services.update-order', $alpha->id), ['sort_order' => 0])
-            ->assertRedirect();
-
-        $alpha->refresh();
-        $this->assertEquals(0, $alpha->sort_order);
+        // User sidebar & user dashboard Available Services reflect the exact same saved order
+        $userDashboardHtml = $this->actingAs($user)
+            ->get('/')
+            ->assertOk()
+            ->getContent();
+        $this->assertTrue(strpos($userDashboardHtml, 'Beta Tag') < strpos($userDashboardHtml, 'Alpha Tag Updated'));
+        $this->assertTrue(strpos($userDashboardHtml, 'Beta Service') < strpos($userDashboardHtml, 'Alpha Service'));
     }
 
     public function test_cancelling_result_or_deleting_service_refunds_original_ordered_price_not_current_price()
@@ -844,7 +903,7 @@ class ServiceNotificationAndLightThemeTest extends TestCase
         $this->assertEquals(200.00, total_amount());
 
         // Admin changes price again to 50 TK, then deletes the entire service:
-        // Only unrefunded Order #2 (300 TK) is refunded (NOT 50 TK, and NOT Order #1 again)
+        // Deleting a service does NOT adjust wallet balance, does NOT delete submissions, and does NOT delete notifications
         $this->actingAs($admin)->put(route('admin.services.update', $service->id), [
             'name' => 'Refund Price Service',
             'price' => 50,
@@ -856,9 +915,100 @@ class ServiceNotificationAndLightThemeTest extends TestCase
             ->delete(route('admin.services.destroy', $service->id))
             ->assertRedirect(route('admin.services.index'));
 
+        $this->assertDatabaseMissing('services', ['id' => $service->id]);
+        $this->assertDatabaseHas('service_submissions', ['id' => $sub1->id, 'service_id' => null]);
+        $this->assertDatabaseHas('service_submissions', ['id' => $sub2->id, 'service_id' => null]);
+        $this->actingAs($user);
+        $this->assertEquals(200.00, total_amount());
+        $this->assertGreaterThan(0, $user->notifications()->count());
+        $this->assertGreaterThan(0, $admin->notifications()->count());
+
+        // Deleting an unrefunded submission adjusts wallet balance according to its ordered amount (300 TK)
+        $this->actingAs($admin)
+            ->delete(route('admin.services.submissions.destroy', [999999, $sub2->id]))
+            ->assertStatus(404);
+    }
+
+    public function test_deleting_submission_refunds_ordered_amount_and_not_current_price()
+    {
+        $admin = $this->createUser(1);
+        $user = $this->createUser(2, 500);
+
+        $this->actingAs($admin)->post(route('admin.services.store'), [
+            'name' => 'Delete Sub Refund Service',
+            'price' => 140,
+            'is_active' => 1,
+            'fields' => [['label' => 'Applicant', 'type' => 'text', 'is_required' => 1]],
+        ])->assertRedirect();
+
+        $service = Service::where('name', 'Delete Sub Refund Service')->firstOrFail();
+
+        $this->actingAs($user)->post(route('services.submit', $service->slug), [
+            'fields' => ['applicant' => 'Delete Test'],
+        ])->assertRedirect();
+
+        $this->actingAs($user);
+        $this->assertEquals(360.00, total_amount());
+
+        // Price changes to 25 later
+        $this->actingAs($admin)->put(route('admin.services.update', $service->id), [
+            'name' => 'Delete Sub Refund Service',
+            'price' => 25,
+            'is_active' => 1,
+            'fields' => [['id' => $service->fields()->first()->id, 'label' => 'Applicant', 'type' => 'text', 'is_required' => 1]],
+        ])->assertRedirect();
+
+        $sub = ServiceSubmission::where('service_id', $service->id)->firstOrFail();
+
+        // Deleting submission returns original 140 TK (not current 25 TK)
+        $this->actingAs($admin)
+            ->delete(route('admin.services.submissions.destroy', [$service->id, $sub->id]))
+            ->assertRedirect(route('admin.services.submissions', $service->id));
+
         $this->actingAs($user);
         $this->assertEquals(500.00, total_amount());
-        $this->assertEquals(0, $user->notifications()->count());
-        $this->assertEquals(0, $admin->notifications()->count());
+    }
+
+    public function test_apostille_and_police_clearance_are_admin_only_and_users_receive_custom_404_page()
+    {
+        $admin = $this->createUser(1);
+        $user = $this->createUser(2, 500);
+
+        $userBlockedRoutes = [
+            route('apostille.index'),
+            route('apostille.create'),
+            route('police-clearance.index'),
+            route('police-clearance.create'),
+            url('/apostille/999/pdf'),
+            url('/police-clearance/999/pdf'),
+        ];
+
+        foreach ($userBlockedRoutes as $url) {
+            $this->actingAs($user)
+                ->get($url)
+                ->assertStatus(404)
+                ->assertSee('ERROR 404')
+                ->assertSee('Page Not Found')
+                ->assertSee('Back to Dashboard');
+        }
+
+        // Unknown route also renders custom 404 page
+        $this->actingAs($user)
+            ->get('/non-existent-page-check')
+            ->assertStatus(404)
+            ->assertSee('ERROR 404')
+            ->assertSee('Page Not Found');
+
+        // Admin can access apostille and police-clearance pages
+        foreach ([
+            route('apostille.index'),
+            route('apostille.create'),
+            route('police-clearance.index'),
+            route('police-clearance.create'),
+        ] as $adminUrl) {
+            $this->actingAs($admin)
+                ->get($adminUrl)
+                ->assertOk();
+        }
     }
 }

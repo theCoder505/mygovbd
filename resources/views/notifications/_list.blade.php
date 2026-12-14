@@ -55,14 +55,8 @@
             </div>
         </div>
 
-        @if (session('success'))
-            <div class="alert alert-success">{{ session('success') }}</div>
-        @endif
-        @if (session('error'))
-            <div class="alert alert-danger">{{ session('error') }}</div>
-        @endif
         @if ($errors->any())
-            <div class="alert alert-danger">{{ $errors->first() }}</div>
+            <div class="text-danger small mb-3">{{ $errors->first() }}</div>
         @endif
 
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-3" style="gap: 12px;">
@@ -159,7 +153,7 @@
                                 @if ($iconPath)
                                     <img src="{{ service_media_url($iconPath) }}" alt="{{ $serviceName }}">
                                 @else
-                                    <i class="fas fa-bell"></i>
+                                    <i class="fa fa-layer-group"></i>
                                 @endif
                             </div>
                             <div class="text-truncate small {{ $isUnread ? 'font-weight-bold text-dark' : 'font-weight-normal text-dark' }}">

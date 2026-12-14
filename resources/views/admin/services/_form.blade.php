@@ -166,7 +166,7 @@
 </div>
 
 @error('fields')
-    <div class="alert alert-danger">{{ $message }}</div>
+    <div class="text-danger small mb-2">{{ $message }}</div>
 @enderror
 
 <div id="fieldsBuilderContainer"></div>

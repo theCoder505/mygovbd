@@ -8,9 +8,6 @@
             </button>
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav flex-column">
-                    <li class="nav-divider">
-                        Menu
-                    </li>
                     @include('layouts.sidebars.admin-sidebar')
                 </ul>
             </div>

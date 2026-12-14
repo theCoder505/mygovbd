@@ -23,9 +23,9 @@
             </div>
             <div class="card-body p-4">
                 @if ($errors->any())
-                    <div class="alert alert-danger">
+                    <div class="text-danger small mb-3">
                         <strong>Please fix the following errors:</strong>
-                        <ul class="mb-0 mt-1">
+                        <ul class="mb-0 mt-1 pl-3">
                             @foreach ($errors->all() as $error)
                                 <li>{{ $error }}</li>
                             @endforeach

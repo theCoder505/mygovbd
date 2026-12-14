@@ -1,16 +1,13 @@
 <?php
 
-use App\Models\Information;
+use App\Http\Controllers\ConversationController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\InformationController;
+use App\Http\Controllers\PdfController;
+use App\Http\Controllers\UserController;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\PdfController;
-use App\Http\Controllers\HomeController;
-use App\Http\Controllers\UserController;
-use App\Http\Controllers\InformationController;
-use App\Http\Controllers\ConversationController;
-use Illuminate\Support\Facades\Artisan;
-
-
 
 Route::domain('apostille.mygovbd.ink')
     ->get('application-details/{certificate_no}', [\App\Http\Controllers\ApostilleController::class, 'publicShow'])
@@ -35,23 +32,17 @@ Route::get('/clear', function () {
     return 'Cleared!';
 });
 
-Route::get('apostille/{apostille}/pdf', [\App\Http\Controllers\ApostilleController::class, 'pdf'])->name('apostille.pdf');
 Route::group(['middleware' => 'auth'], function () {
     Route::get('/', function () {
         return view('dashboard');
     });
     Route::get('check', function () {
-
-
-
-
         $pdf = new \Mpdf\Mpdf(['mode' => 'utf-8', 'default_font' => 'solaimanlipi', 'format' => [210, 300]]);
         $html = '<p>Hello World,আমার সোনার ম্যাট্রিক্স আব্দুস সাত্তার</p>';
         // \View::make('surokkha.pdf-generated')->with(['data'=>$data]);
         // $html->render();
 
         $pdf->WriteHTML($html);
-
 
         $pdf->Output('test.pdf', 'D');
     });
@@ -66,7 +57,14 @@ Route::group(['middleware' => 'auth'], function () {
     Route::get('user-delete/{id}', [UserController::class, 'user_delete'])->name('user-delete');
     Route::get('info-delete/{id}', [InformationController::class, 'delete'])->name('info-delete');
 
-    Route::resource('apostille', \App\Http\Controllers\ApostilleController::class);
+    Route::middleware('admin.404')->group(function () {
+        Route::get('apostille/{apostille}/pdf', [\App\Http\Controllers\ApostilleController::class, 'pdf'])->name('apostille.pdf');
+        Route::resource('apostille', \App\Http\Controllers\ApostilleController::class);
+
+        Route::get('police-clearance/{id}/pdf', [\App\Http\Controllers\PoliceClearanceController::class, 'pdf'])->name('police-clearance.pdf');
+        Route::patch('police-clearance/{id}/toggle-status', [\App\Http\Controllers\PoliceClearanceController::class, 'toggleStatus'])->name('police-clearance.toggle-status');
+        Route::resource('police-clearance', \App\Http\Controllers\PoliceClearanceController::class);
+    });
 
     // Run pending Laravel migrations from the authenticated admin account only.
     Route::get('/run-migration', function () {
@@ -80,10 +78,6 @@ Route::group(['middleware' => 'auth'], function () {
             'output' => Artisan::output(),
         ]);
     })->name('run-migration');
-
-    Route::get('police-clearance/{id}/pdf', [\App\Http\Controllers\PoliceClearanceController::class, 'pdf'])->name('police-clearance.pdf');
-    Route::patch('police-clearance/{id}/toggle-status', [\App\Http\Controllers\PoliceClearanceController::class, 'toggleStatus'])->name('police-clearance.toggle-status');
-    Route::resource('police-clearance', \App\Http\Controllers\PoliceClearanceController::class);
 
     Route::get('change-password', [UserController::class, 'change_password'])->name('change-password.index');
     Route::post('change-password', [UserController::class, 'store_password'])->name('change-password.store');
@@ -101,7 +95,6 @@ Route::group(['middleware' => 'auth'], function () {
     Route::post('set-dose-date2', [HomeController::class, 'set_dose_date_2'])->name('set_dose_date_2');
     Route::post('set-dose-date3', [HomeController::class, 'set_dose_date_3'])->name('set_dose_date_3');
 
-
     Route::get('/recharge-acount', [\App\Http\Controllers\HomeController::class, 'recharge'])->name('recharge');
 
     Route::get('/bkash/payment', [App\Http\Controllers\BkashTokenizePaymentController::class, 'index']);
@@ -115,8 +108,6 @@ Route::group(['middleware' => 'auth'], function () {
     // Route::get('/bkash/refund', [App\Http\Controllers\BkashTokenizePaymentController::class,'refund'])->name('bkash-refund');
     // Route::get('/bkash/refund/status', [App\Http\Controllers\BkashTokenizePaymentController::class,'refundStatus'])->name('bkash-refund-status');
 
-
-
     Route::get('/setting', [\App\Http\Controllers\HomeController::class, 'setting'])->name('setting');
     Route::post('/setting-troe', [\App\Http\Controllers\HomeController::class, 'setting_store'])->name('setting.store');
 
@@ -126,9 +117,11 @@ Route::group(['middleware' => 'auth'], function () {
         Route::get('/create', [\App\Http\Controllers\Admin\ServiceController::class, 'create'])->name('create');
         Route::post('/', [\App\Http\Controllers\Admin\ServiceController::class, 'store'])->name('store');
         Route::post('/toggle-all', [\App\Http\Controllers\Admin\ServiceController::class, 'toggleAll'])->name('toggle-all');
+        Route::patch('/order', [\App\Http\Controllers\Admin\ServiceController::class, 'saveOrder'])->name('save-order');
         Route::get('/{service}/edit', [\App\Http\Controllers\Admin\ServiceController::class, 'edit'])->name('edit');
         Route::put('/{service}', [\App\Http\Controllers\Admin\ServiceController::class, 'update'])->name('update');
         Route::patch('/{service}/name', [\App\Http\Controllers\Admin\ServiceController::class, 'updateName'])->name('update-name');
+        Route::patch('/{service}/tagline', [\App\Http\Controllers\Admin\ServiceController::class, 'updateTagline'])->name('update-tagline');
         Route::patch('/{service}/order', [\App\Http\Controllers\Admin\ServiceController::class, 'updateOrder'])->name('update-order');
         Route::patch('/{service}/toggle-status', [\App\Http\Controllers\Admin\ServiceController::class, 'toggleStatus'])->name('toggle-status');
         Route::delete('/{service}', [\App\Http\Controllers\Admin\ServiceController::class, 'destroy'])->name('destroy');
@@ -171,9 +164,6 @@ Route::group(['middleware' => 'auth'], function () {
 
 Route::get('help', [ConversationController::class, 'index'])->name('conversation.index');
 Route::post('help', [ConversationController::class, 'store'])->name('conversation.store');
-
-
-
 
 Route::get('download/{id}', [PdfController::class, 'download'])->name('download_pdf');
 Route::get('certificate-download/{id}', [PdfController::class, 'download'])->name('certificate.download');

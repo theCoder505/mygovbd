@@ -16,13 +16,6 @@ class Service extends Model
 {
     use HasFactory;
 
-    protected static function booted()
-    {
-        static::deleting(function (Service $service) {
-            static::deleteNotificationsFor('service_id', $service->id);
-        });
-    }
-
     public static function deleteNotificationsFor(string $dataKey, int $targetId): void
     {
         if (! Schema::hasTable('notifications')) {

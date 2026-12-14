@@ -22,11 +22,16 @@
             @if ($service->icon_path)
                 <img src="{{ service_media_url($service->icon_path) }}" alt="{{ $service->name }}"
                     style="width: 48px; height: 48px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1;">
+            @else
+                <span class="d-inline-flex align-items-center justify-content-center rounded"
+                    style="width: 48px; height: 48px; background: #eef2ff; color: #4f46e5; border: 1px solid #c7d2fe; font-size: 20px;">
+                    <i class="fa fa-layer-group"></i>
+                </span>
             @endif
             <div>
                 <h3 class="mb-0 text-dark">{{ $service->name }} — Application Details</h3>
                 <small class="text-muted">
-                    Submission #{{ $submission->id }} &middot; Submitted on {{ $submission->created_at->format('d M, Y h:i A') }}
+                    Submission &middot; Submitted on {{ $submission->created_at->format('d M, Y h:i A') }}
                 </small>
             </div>
         </div>

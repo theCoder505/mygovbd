@@ -37,7 +37,7 @@
                 <div class="container-fluid">
                     <div class="row">
                         <div class="copy-right col-xl-6 col-lg-6 col-md-6 col-sm-12 col-12">
-                            {{ date('Y') }} © - All Right Reserved
+                            © {{ date('Y') }} {{ env('APP_NAME') }}. All Right Reserved
                         </div>
                     </div>
                 </div>

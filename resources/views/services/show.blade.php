@@ -131,7 +131,7 @@
                     @else
                         <span class="d-inline-flex align-items-center justify-content-center rounded"
                             style="width: 56px; height: 56px; background: #eef2ff; color: #4f46e5; border: 1px solid #c7d2fe; font-size: 24px;">
-                            <i class="fa fa-concierge-bell"></i>
+                            <i class="fa fa-layer-group"></i>
                         </span>
                     @endif
                     <div>
@@ -182,18 +182,13 @@
         </div>
     </div>
 
-    @if (session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
-    @if (session('error'))
-        <div class="alert alert-danger">{{ session('error') }}</div>
-    @endif
-
     @if (!$service->is_active)
-        <div class="alert alert-warning">
-            <i class="fa fa-ban mr-1"></i>
-            <strong>Service Disabled:</strong> This service is currently disabled by the administrator. New applications
-            cannot be submitted at this time.
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-body p-3 text-warning">
+                <i class="fa fa-ban mr-1"></i>
+                <strong>Service Disabled:</strong> This service is currently disabled by the administrator. New applications
+                cannot be submitted at this time.
+            </div>
         </div>
     @else
         <div class="card shadow-sm border-0 mb-4">
@@ -206,8 +201,8 @@
             </div>
             <div class="card-body p-4">
                 @if (!$hasEnoughBalance)
-                    <div class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center"
-                        style="gap: 10px;">
+                    <div class="p-3 rounded mb-3 d-flex flex-wrap justify-content-between align-items-center"
+                        style="gap: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;">
                         <div>
                             <strong>Insufficient Wallet Balance:</strong> You need <strong>{{ number_format($price, 2) }}
                                 TK</strong>, but your current balance is <strong>{{ number_format($walletBalance, 2) }}
@@ -220,9 +215,9 @@
                 @endif
 
                 @if ($errors->any())
-                    <div class="alert alert-danger">
+                    <div class="text-danger small mb-3">
                         <strong>Please fix the following errors:</strong>
-                        <ul class="mb-0 mt-1">
+                        <ul class="mb-0 mt-1 pl-3">
                             @foreach ($errors->all() as $error)
                                 <li>{{ $error }}</li>
                             @endforeach
@@ -411,7 +406,7 @@
                     <tbody>
                         @forelse ($submissions as $key => $submission)
                             <tr>
-                                <td style="max-width: 280px;">
+                                <td class="special_td" style="max-width: 280px;">
                                     @foreach (collect($submission->form_data ?? [])->take(3) as $entry)
                                         <div class="small mb-1">
                                             <span class="text-muted">{{ $entry['label'] ?? 'Field' }}:</span>
@@ -449,7 +444,7 @@
                                     <span
                                         class="badge {{ $submission->statusBadgeClass() }}">{{ $submission->status }}</span>
                                 </td>
-                                <td style="max-width: 240px;">
+                                <td class="special_td" style="max-width: 240px;">
                                     @if ($submission->admin_note)
                                         <div class="small text-dark">
                                             {{ \Illuminate\Support\Str::limit($submission->admin_note, 65) }}</div>
@@ -466,11 +461,11 @@
                                         </div>
                                     @endif
                                 </td>
-                                <td>
+                                <td class="special_td">
                                     <small
                                         class="text-dark">{{ $submission->created_at->format('d M, Y h:i A') }}</small>
                                 </td>
-                                <td>
+                                <td class="special_td">
                                     <div class="d-flex flex-wrap" style="gap: 6px;">
                                         <a href="{{ route('services.submissions.show', [$service->slug, $submission->id]) }}"
                                             class="btn btn-sm btn-primary">

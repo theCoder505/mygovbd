@@ -60,7 +60,10 @@
                                     alt="{{ $sidebarService->name }}"
                                     style="width: 28px; height: 28px; min-width: 28px; flex-shrink: 0; object-fit: cover; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2);">
                             @else
-                                <i class="fas fa-fw fa-concierge-bell" style="min-width: 20px; flex-shrink: 0;"></i>
+                                <span class="d-inline-flex align-items-center justify-content-center"
+                                    style="width: 28px; height: 28px; min-width: 28px; flex-shrink: 0; border-radius: 6px; background: rgba(89, 105, 255, 0.2); color: #8ea0ff; border: 1px solid rgba(89, 105, 255, 0.35);">
+                                    <i class="fa fa-layer-group" style="font-size: 13px; margin: 0;"></i>
+                                </span>
                             @endif
                             <div style="line-height: 1.25; overflow: hidden; flex: 1;">
                                 <div class="d-flex align-items-center justify-content-between" style="gap: 6px;">

@@ -15,6 +15,11 @@
                     <img src="{{ service_media_url($service->icon_path) }}"
                          alt="{{ $service->name }}"
                          style="width: 48px; height: 48px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1;">
+                @else
+                    <span class="d-inline-flex align-items-center justify-content-center rounded"
+                          style="width: 48px; height: 48px; background: #eef2ff; color: #4f46e5; border: 1px solid #c7d2fe; font-size: 20px;">
+                        <i class="fa fa-layer-group"></i>
+                    </span>
                 @endif
                 <div>
                     <h3 class="mb-0 text-dark">{{ $service->name }} — Submissions &amp; Results</h3>
@@ -28,22 +33,30 @@
                     </p>
                 </div>
             </div>
-            <div class="d-flex flex-wrap" style="gap: 8px;">
+            <div class="d-flex flex-wrap align-items-center" style="gap: 8px;">
                 <a href="{{ route('admin.services.edit', $service->id) }}" class="btn btn-outline-primary btn-sm">
                     <i class="fa fa-edit mr-1"></i> Edit Service
                 </a>
+                <form action="{{ route('admin.services.toggle-status', $service->id) }}" method="POST" class="d-inline">
+                    @csrf
+                    @method('PATCH')
+                    <button type="submit"
+                            class="btn btn-sm {{ $service->is_active ? 'btn-outline-warning' : 'btn-outline-success' }}">
+                        <i class="fa {{ $service->is_active ? 'fa-ban' : 'fa-check-circle' }} mr-1"></i>
+                        {{ $service->is_active ? 'Disable Service' : 'Enable Service' }}
+                    </button>
+                </form>
+                <button type="button"
+                        class="btn btn-danger btn-sm"
+                        data-toggle="modal"
+                        data-target="#deleteServiceModal">
+                    <i class="fa fa-trash mr-1"></i> Delete Service
+                </button>
                 <a href="{{ route('admin.services.index') }}" class="btn btn-outline-secondary btn-sm">
                     <i class="fa fa-arrow-left mr-1"></i> All Services
                 </a>
             </div>
         </div>
-
-        @if (session('success'))
-            <div class="alert alert-success">{{ session('success') }}</div>
-        @endif
-        @if (session('error'))
-            <div class="alert alert-danger">{{ session('error') }}</div>
-        @endif
 
         <form method="GET" action="{{ route('admin.services.submissions', $service->id) }}" class="row align-items-end mb-3">
             <div class="col-md-6 mb-2">
@@ -215,7 +228,7 @@
                 </button>
             </div>
             <div class="modal-body">
-                Are you sure you want to delete submission <strong id="deleteSubmissionLabel"></strong>? Any uploaded files, notifications, and unrefunded ordered fee will also be handled/removed.
+                Are you sure you want to delete submission? Any uploaded files, notifications, and unrefunded ordered fee will also be handled/removed.
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
@@ -242,7 +255,7 @@
                 </button>
             </div>
             <div class="modal-body">
-                Are you sure you want to cancel result <strong id="cancelSubmissionLabel"></strong>?
+                Are you sure you want to cancel the result?
                 <p class="text-muted small mb-0 mt-2" id="cancelSubmissionRefundNote"></p>
             </div>
             <div class="modal-footer">
@@ -251,6 +264,36 @@
                     @csrf
                     @method('PATCH')
                     <button type="submit" class="btn btn-warning">Yes, Cancel &amp; Refund</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Service Confirmation Modal -->
+<div class="modal fade" id="deleteServiceModal" tabindex="-1" role="dialog" aria-labelledby="deleteServiceModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content text-dark">
+            <div class="modal-header">
+                <h5 class="modal-title text-dark" id="deleteServiceModalLabel">
+                    <i class="fa fa-exclamation-triangle text-danger mr-2"></i>Confirm Delete Service
+                </h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Are you sure you want to delete service <strong>"{{ $service->name }}"</strong>?</p>
+                <p class="text-muted small mb-0">
+                    The service and its form fields will be removed. Existing submissions, notifications, and user wallet balances will remain intact.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                <form method="POST" action="{{ route('admin.services.destroy', $service->id) }}">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-danger">Yes, Delete Service</button>
                 </form>
             </div>
         </div>
