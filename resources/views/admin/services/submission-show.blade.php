@@ -3,23 +3,15 @@
 @section('page-title', $service->name)
 
 @section('css')
+@include('services._light-theme')
 <style>
-    .form-control option {
-        background: #191E3A;
-        color: #ffffff;
-    }
-    .form-control {
-        color: #e2e8f0;
-    }
-    .form-control::placeholder {
-        color: #8a94ad;
-    }
     .field-value-card {
-        background: rgba(255, 255, 255, 0.04);
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
         border-radius: 8px;
         padding: 14px 16px;
         margin-bottom: 12px;
+        color: #0f172a;
     }
 </style>
 @endsection
@@ -27,12 +19,15 @@
 @section('main-content')
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3" style="gap: 10px;">
     <div>
-        <h3 class="mb-0 text-white">{{ $service->name }}</h3>
+        <h3 class="mb-0 text-dark">{{ $service->name }}</h3>
         <small class="text-muted">Submitted on {{ $submission->created_at->format('d M, Y h:i A') }}</small>
     </div>
     <div class="d-flex" style="gap: 8px;">
-        <a href="{{ route('admin.services.submissions', $service->id) }}" class="btn btn-outline-light btn-sm">
+        <a href="{{ route('admin.services.submissions', $service->id) }}" class="btn btn-outline-secondary btn-sm">
             <i class="fa fa-arrow-left mr-1"></i> Back to Results
+        </a>
+        <a href="{{ route('admin.notifications.index') }}" class="btn btn-outline-primary btn-sm">
+            <i class="fa fa-bell mr-1"></i> Notifications
         </a>
         <button type="button"
                 class="btn btn-danger btn-sm"
@@ -59,8 +54,8 @@
 <div class="row">
     <div class="col-lg-7 mb-4">
         <div class="card shadow-sm border-0 h-100">
-            <div class="card-header bg-dark text-white">
-                <h5 class="mb-0 text-white"><i class="fa fa-file-alt mr-2"></i>Submitted Form Data</h5>
+            <div class="card-header">
+                <h5 class="mb-0 text-dark"><i class="fa fa-file-alt text-primary mr-2"></i>Submitted Form Data</h5>
             </div>
             <div class="card-body p-4">
                 @forelse ($submission->form_data ?? [] as $entry)
@@ -77,42 +72,22 @@
                         @if ($type === 'image')
                             @if ($val)
                                 <div class="mt-2">
-                                    <a href="{{ asset('storage/' . $val) }}" target="_blank">
-                                        <img src="{{ asset('storage/' . $val) }}"
-                                             alt="{{ $entry['label'] ?? 'Uploaded Image' }}"
-                                             style="max-width: 100%; max-height: 320px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2);">
-                                    </a>
-                                    <div class="mt-2">
-                                        <a href="{{ asset('storage/' . $val) }}" download="{{ $entry['original_name'] ?? basename($val) }}" class="btn btn-sm btn-outline-info">
-                                            <i class="fa fa-download mr-1"></i> Download Image
-                                        </a>
-                                    </div>
+                                    @include('services._file-preview', [
+                                        'path' => $val,
+                                        'maxHeight' => '320px',
+                                    ])
                                 </div>
                             @else
                                 <span class="text-muted">No image uploaded</span>
                             @endif
                         @elseif ($type === 'file')
                             @if ($val)
-                                @php
-                                    $ext = strtolower($entry['extension'] ?? pathinfo($val, PATHINFO_EXTENSION));
-                                    $isImage = in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true);
-                                @endphp
-                                @if ($isImage)
-                                    <div class="mb-2">
-                                        <a href="{{ asset('storage/' . $val) }}" target="_blank">
-                                            <img src="{{ asset('storage/' . $val) }}"
-                                                 alt="{{ $entry['original_name'] ?? 'Image' }}"
-                                                 style="max-width: 100%; max-height: 260px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2);">
-                                        </a>
-                                    </div>
-                                @endif
-                                <div class="d-flex flex-wrap align-items-center" style="gap: 8px;">
-                                    <a href="{{ asset('storage/' . $val) }}" target="_blank" class="btn btn-sm btn-outline-light">
-                                        <i class="fa fa-external-link-alt mr-1"></i> Open {{ $entry['original_name'] ?? basename($val) }}
-                                    </a>
-                                    <a href="{{ asset('storage/' . $val) }}" download="{{ $entry['original_name'] ?? basename($val) }}" class="btn btn-sm btn-outline-info">
-                                        <i class="fa fa-download mr-1"></i> Download
-                                    </a>
+                                <div class="mt-2">
+                                    @include('services._file-preview', [
+                                        'path' => $val,
+                                        'ext' => $entry['extension'] ?? pathinfo($val, PATHINFO_EXTENSION),
+                                        'maxHeight' => '260px',
+                                    ])
                                 </div>
                             @else
                                 <span class="text-muted">No file uploaded</span>
@@ -128,7 +103,7 @@
                                 <span class="text-muted">None selected</span>
                             @endif
                         @else
-                            <div class="text-white" style="white-space: pre-wrap;">{{ $val !== null && $val !== '' ? $val : '-' }}</div>
+                            <div class="text-dark font-weight-medium" style="white-space: pre-wrap;">{{ $val !== null && $val !== '' ? $val : '-' }}</div>
                         @endif
                     </div>
                 @empty
@@ -140,10 +115,10 @@
 
     <div class="col-lg-5 mb-4">
         <div class="card shadow-sm border-0 mb-4">
-            <div class="card-header bg-dark text-white">
-                <h5 class="mb-0 text-white"><i class="fa fa-user mr-2"></i>Applicant &amp; Payment Info</h5>
+            <div class="card-header">
+                <h5 class="mb-0 text-dark"><i class="fa fa-user text-primary mr-2"></i>Applicant &amp; Payment Info</h5>
             </div>
-            <div class="card-body p-4">
+            <div class="card-body p-4 text-dark">
                 <p class="mb-2"><strong>Name:</strong> {{ $submission->user->name ?? 'Deleted User' }}</p>
                 <p class="mb-2"><strong>Email:</strong> {{ $submission->user->email ?? '-' }}</p>
                 <p class="mb-2"><strong>Mobile:</strong> {{ $submission->user->mobile ?? '-' }}</p>
@@ -158,8 +133,8 @@
         </div>
 
         <div class="card shadow-sm border-0">
-            <div class="card-header bg-dark text-white">
-                <h5 class="mb-0 text-white"><i class="fa fa-check-circle mr-2"></i>Review &amp; Submit Result</h5>
+            <div class="card-header">
+                <h5 class="mb-0 text-dark"><i class="fa fa-check-circle text-success mr-2"></i>Review &amp; Submit Result</h5>
             </div>
             <div class="card-body p-4">
                 <form action="{{ route('admin.services.submissions.update', [$service->id, $submission->id]) }}"
@@ -169,7 +144,7 @@
                     @method('PUT')
 
                     <div class="mb-3">
-                        <label class="form-label text-light">Status <span class="text-danger">*</span></label>
+                        <label class="form-label text-dark">Status <span class="text-danger">*</span></label>
                         <select name="status" class="form-control" required>
                             @foreach ($statuses as $st)
                                 <option value="{{ $st }}" @selected(old('status', $submission->status) === $st)>{{ $st }}</option>
@@ -178,7 +153,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label text-light">Result / Admin Note (Visible to User)</label>
+                        <label class="form-label text-dark">Result / Admin Note (Visible to User)</label>
                         <textarea name="admin_note"
                                   rows="4"
                                   class="form-control"
@@ -186,7 +161,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label text-light">Attach Result File (Optional, Max 5MB)</label>
+                        <label class="form-label text-dark">Attach Result File (Optional, Max 5MB)</label>
                         <input type="file"
                                name="result_file"
                                id="resultFileInput"
@@ -195,20 +170,22 @@
                         <small class="text-muted">Supports Image, PDF, Word, or Excel (max 5MB).</small>
                         <div id="resultFileError" class="text-danger small mt-1" style="display:none;"></div>
                         <div id="resultImagePreviewWrap" class="mt-2" style="display:none;">
-                            <img id="resultImagePreview" src="" alt="Preview" style="max-height: 150px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2);">
+                            <img id="resultImagePreview" src="" alt="Preview" style="max-height: 150px; border-radius: 6px; border: 1px solid #cbd5e1;">
                         </div>
 
                         @if ($submission->result_file_path)
-                            <div class="mt-2 p-2 rounded border border-secondary">
-                                <div class="small text-light mb-1">
-                                    Current Result File:
-                                    <a href="{{ asset('storage/' . $submission->result_file_path) }}" target="_blank" class="text-info">
-                                        Click To Open 
-                                    </a>
+                            <div class="mt-2 p-2 rounded light-surface">
+                                <div class="small text-muted mb-2">Current Result File</div>
+                                <div class="mb-2">
+                                    @include('services._file-preview', [
+                                        'path' => $submission->result_file_path,
+                                        'ext' => pathinfo($submission->result_file_name ?: $submission->result_file_path, PATHINFO_EXTENSION),
+                                        'maxHeight' => '180px',
+                                    ])
                                 </div>
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" name="remove_result_file" value="1" id="removeResultFile">
-                                    <label class="form-check-label text-warning small" for="removeResultFile">Remove existing result file</label>
+                                    <label class="form-check-label text-danger small" for="removeResultFile">Remove existing result file</label>
                                 </div>
                             </div>
                         @endif
@@ -226,19 +203,19 @@
 <!-- Delete Submission Confirmation Modal -->
 <div class="modal fade" id="deleteSubmissionModal" tabindex="-1" role="dialog" aria-labelledby="deleteSubmissionModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" role="document">
-        <div class="modal-content text-white border-secondary">
-            <div class="modal-header border-secondary">
-                <h5 class="modal-title text-white" id="deleteSubmissionModalLabel">
+        <div class="modal-content text-dark">
+            <div class="modal-header">
+                <h5 class="modal-title text-dark" id="deleteSubmissionModalLabel">
                     <i class="fa fa-exclamation-triangle text-danger mr-2"></i>Confirm Delete Submission
                 </h5>
-                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
             <div class="modal-body">
-                Are you sure you want to delete the submission? This action cannot be undone.
+                Are you sure you want to delete this submission? This action cannot be undone.
             </div>
-            <div class="modal-footer border-secondary">
+            <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
                 <form method="POST" action="{{ route('admin.services.submissions.destroy', [$service->id, $submission->id]) }}">
                     @csrf

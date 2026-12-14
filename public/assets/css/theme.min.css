@@ -44944,7 +44944,8 @@ a.text-googleplus:focus,a.text-googleplus:hover{
     padding:0 10px 0 0;
     border-bottom:1px solid #060818;
     box-shadow:0 1px 4px 0 rgba(82,63,105,.15);
-    -webkit-transition:all .3s ease
+    -webkit-transition:all .3s ease;
+    background: #eeeeee!important;
 }
 .dashboard-header .navbar .navbar-brand{
     display:inline-block;

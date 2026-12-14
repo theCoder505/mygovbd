@@ -1,39 +1,52 @@
 @php
     $isEdit = isset($service) && $service->exists;
 
-    $initialFields = old('fields');
-    if (!is_array($initialFields)) {
-        if ($isEdit && $service->fields->count() > 0) {
-            $initialFields = $service->fields->map(function ($field) {
-                return [
-                    'id' => $field->id,
-                    'label' => $field->label,
-                    'type' => $field->type,
-                    'placeholder' => $field->placeholder,
-                    'is_required' => $field->is_required ? 1 : 0,
-                    'options' => $field->options ?? [],
-                    'allowed_file_types' => $field->allowed_file_types ?? [],
-                ];
-            })->values()->toArray();
-        } else {
-            $initialFields = [
-                [
-                    'id' => '',
-                    'label' => '',
-                    'type' => 'text',
-                    'placeholder' => '',
-                    'is_required' => 1,
-                    'options' => ['Option 1', 'Option 2'],
-                    'allowed_file_types' => ['pdf'],
-                ],
+    $oldFields = old('fields');
+    if (is_array($oldFields)) {
+        $initialFields = collect($oldFields)->map(function ($field, $key) {
+            return [
+                'error_key' => $key,
+                'id' => $field['id'] ?? '',
+                'label' => $field['label'] ?? '',
+                'type' => $field['type'] ?? 'text',
+                'placeholder' => $field['placeholder'] ?? '',
+                'is_required' => ! empty($field['is_required']) ? 1 : 0,
+                'options' => is_array($field['options'] ?? null) ? array_values($field['options']) : [],
+                'allowed_file_types' => is_array($field['allowed_file_types'] ?? null) ? array_values($field['allowed_file_types']) : [],
             ];
-        }
+        })->values()->toArray();
+    } elseif ($isEdit && $service->fields->count() > 0) {
+        $initialFields = $service->fields->values()->map(function ($field, $idx) {
+            return [
+                'error_key' => $idx,
+                'id' => $field->id,
+                'label' => $field->label,
+                'type' => $field->type,
+                'placeholder' => $field->placeholder ?? '',
+                'is_required' => $field->is_required ? 1 : 0,
+                'options' => is_array($field->options) ? array_values($field->options) : [],
+                'allowed_file_types' => is_array($field->allowed_file_types) ? array_values($field->allowed_file_types) : [],
+            ];
+        })->toArray();
+    } else {
+        $initialFields = [
+            [
+                'error_key' => 0,
+                'id' => '',
+                'label' => '',
+                'type' => 'text',
+                'placeholder' => '',
+                'is_required' => 1,
+                'options' => ['Option 1', 'Option 2'],
+                'allowed_file_types' => ['pdf'],
+            ],
+        ];
     }
 @endphp
 
 <div class="row">
     <div class="col-md-6 mb-3">
-        <label class="form-label text-light">Service Name <span class="text-danger">*</span></label>
+        <label class="form-label text-dark">Service Name <span class="text-danger">*</span></label>
         <input type="text"
                name="name"
                class="form-control @error('name') is-invalid @enderror"
@@ -46,7 +59,7 @@
     </div>
 
     <div class="col-md-6 mb-3">
-        <label class="form-label text-light">Short Tagline (shown in sidebar)</label>
+        <label class="form-label text-dark">Short Tagline (shown in sidebar)</label>
         <input type="text"
                name="tagline"
                class="form-control @error('tagline') is-invalid @enderror"
@@ -58,7 +71,7 @@
     </div>
 
     <div class="col-md-4 mb-3">
-        <label class="form-label text-light">Service Price (TK) <span class="text-danger">*</span></label>
+        <label class="form-label text-dark">Service Price (TK) <span class="text-danger">*</span></label>
         <input type="number"
                step="0.01"
                min="0"
@@ -73,13 +86,13 @@
     </div>
 
     <div class="col-md-5 mb-3">
-        <label class="form-label text-light">Service Icon (Image, max 5MB)</label>
+        <label class="form-label text-dark">Service Icon (Image, max 5MB)</label>
         <input type="file"
                name="icon"
                id="serviceIconInput"
                class="form-control @error('icon') is-invalid @enderror"
                accept="image/jpeg,image/png,image/gif,image/webp">
-        <small class="text-muted d-block mt-1">Shown in sidebar alongside service name & tagline (JPG, PNG, GIF, WEBP, max 5MB).</small>
+        <small class="text-muted d-block mt-1">Shown in sidebar alongside service name &amp; tagline (JPG, PNG, GIF, WEBP, max 5MB).</small>
         <div id="serviceIconError" class="text-danger small mt-1" style="display:none;"></div>
         @error('icon')
             <div class="invalid-feedback d-block">{{ $message }}</div>
@@ -87,11 +100,11 @@
 
         <div id="serviceIconPreviewWrap" class="mt-2 d-flex align-items-center" style="{{ ($isEdit && $service->icon_path) ? '' : 'display:none !important;' }} gap: 12px;">
             <img id="serviceIconPreview"
-                 src="{{ ($isEdit && $service->icon_path) ? asset('storage/' . $service->icon_path) : '' }}"
+                 src="{{ ($isEdit && $service->icon_path) ? service_media_url($service->icon_path) : '' }}"
                  alt="Icon Preview"
-                 style="width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);">
+                 style="width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1;">
             <div>
-                <div id="serviceIconMeta" class="small text-light">
+                <div id="serviceIconMeta" class="small text-dark">
                     {{ ($isEdit && $service->icon_path) ? 'Current Icon' : '' }}
                 </div>
                 <button type="button" id="clearServiceIconBtn" class="btn btn-xs btn-outline-danger btn-sm mt-1">
@@ -101,8 +114,9 @@
         </div>
         @if ($isEdit && $service->icon_path)
             <div class="form-check mt-2">
-                <input class="form-check-input" type="checkbox" name="remove_icon" value="1" id="removeIconCheck">
-                <label class="form-check-label text-warning small" for="removeIconCheck">
+                <input class="form-check-input" type="checkbox" name="remove_icon" value="1" id="removeIconCheck"
+                       {{ old('remove_icon') ? 'checked' : '' }}>
+                <label class="form-check-label text-danger small" for="removeIconCheck">
                     Remove existing icon
                 </label>
             </div>
@@ -110,8 +124,8 @@
     </div>
 
     <div class="col-md-3 mb-3">
-        <label class="form-label text-light d-block">Service Status</label>
-        <div class="p-2 rounded border border-secondary d-flex align-items-center" style="min-height: 44px;">
+        <label class="form-label text-dark d-block">Service Status</label>
+        <div class="p-2 rounded light-surface d-flex align-items-center" style="min-height: 44px;">
             <div class="form-check mb-0">
                 <input type="hidden" name="is_active" value="0">
                 <input class="form-check-input"
@@ -120,7 +134,7 @@
                        value="1"
                        id="serviceIsActive"
                        {{ old('is_active', $service->is_active ?? true) ? 'checked' : '' }}>
-                <label class="form-check-label text-white" for="serviceIsActive">
+                <label class="form-check-label text-dark" for="serviceIsActive">
                     Active (Visible to Users)
                 </label>
             </div>
@@ -128,7 +142,7 @@
     </div>
 
     <div class="col-12 mb-3">
-        <label class="form-label text-light">Notice / Instructions (Optional)</label>
+        <label class="form-label text-dark">Notice / Instructions (Optional)</label>
         <textarea name="description"
                   rows="2"
                   class="form-control @error('description') is-invalid @enderror"
@@ -139,11 +153,11 @@
     </div>
 </div>
 
-<hr class="border-secondary my-4">
+<hr class="my-4" style="border-color: #e2e8f0;">
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3" style="gap: 10px;">
     <div>
-        <h4 class="mb-0 text-white">Form Fields Builder (Google Form Style)</h4>
+        <h4 class="mb-0 text-dark">Form Fields Builder (Google Form Style)</h4>
         <small class="text-muted">Add input fields, textareas, dropdowns, radio choices, checkboxes, image uploads, or restricted file uploads.</small>
     </div>
     <button type="button" class="btn btn-success" id="addFieldBtn">
@@ -157,8 +171,31 @@
 
 <div id="fieldsBuilderContainer"></div>
 
+<!-- Remove Form Field Confirmation Modal -->
+<div class="modal fade" id="deleteFieldModal" tabindex="-1" role="dialog" aria-labelledby="deleteFieldModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content text-dark">
+            <div class="modal-header">
+                <h5 class="modal-title text-dark" id="deleteFieldModalLabel">
+                    <i class="fa fa-exclamation-triangle text-danger mr-2"></i>Confirm Remove Field
+                </h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body" id="deleteFieldModalBody">
+                Are you sure you want to remove this form field?
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                <button type="button" id="confirmDeleteFieldBtn" class="btn btn-danger">Yes, Remove</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="mt-4 d-flex justify-content-between align-items-center">
-    <a href="{{ route('admin.services.index') }}" class="btn btn-outline-light">
+    <a href="{{ route('admin.services.index') }}" class="btn btn-outline-secondary">
         <i class="fa fa-arrow-left mr-1"></i> Back to Services
     </a>
     <div>
@@ -177,11 +214,29 @@
 (function () {
     const fieldTypes = @json($fieldTypes);
     const fileTypeSpecs = @json($fileTypeSpecs);
-    const initialFields = @json($initialFields);
+    const initialFields = Array.isArray(@json($initialFields))
+        ? @json($initialFields)
+        : Object.values(@json($initialFields) || {});
     const serverErrors = @json($errors->getMessages());
 
     const container = document.getElementById('fieldsBuilderContainer');
+    const deleteFieldModalBody = document.getElementById('deleteFieldModalBody');
+    const confirmDeleteFieldBtn = document.getElementById('confirmDeleteFieldBtn');
+    let pendingFieldCardToRemove = null;
     let fieldCounter = 0;
+
+    if (confirmDeleteFieldBtn) {
+        confirmDeleteFieldBtn.addEventListener('click', function () {
+            if (pendingFieldCardToRemove && container.querySelectorAll('.builder-field-card').length > 1) {
+                pendingFieldCardToRemove.remove();
+                refreshFieldTitles();
+            }
+            pendingFieldCardToRemove = null;
+            if (window.jQuery) {
+                window.jQuery('#deleteFieldModal').modal('hide');
+            }
+        });
+    }
 
     function escapeHtml(str) {
         return String(str ?? '')
@@ -227,7 +282,7 @@
 
         const card = document.createElement('div');
         card.className = 'card mb-3 builder-field-card';
-        card.style.cssText = 'border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.03);';
+        card.style.cssText = 'border: 1px solid #cbd5e1; background: #ffffff;';
 
         let typeOptionsHtml = '';
         Object.entries(fieldTypes).forEach(([key, label]) => {
@@ -246,7 +301,7 @@
                            name="fields[${idx}][allowed_file_types][]"
                            value="${key}"
                            ${checked}>
-                    <label class="form-check-label text-light" for="ft_${idx}_${key}">${escapeHtml(spec.label)}</label>
+                    <label class="form-check-label text-dark" for="ft_${idx}_${key}">${escapeHtml(spec.label)}</label>
                 </div>
             `;
         });
@@ -256,11 +311,11 @@
         const fileTypesError = serverErrors[`fields.${errorIdx}.allowed_file_types`] ? serverErrors[`fields.${errorIdx}.allowed_file_types`][0] : '';
 
         card.innerHTML = `
-            <div class="card-header d-flex flex-wrap justify-content-between align-items-center py-2" style="background: rgba(0,0,0,0.22); border-bottom: 1px solid rgba(255,255,255,0.1);">
-                <span class="font-weight-bold text-white field-order-title">Question / Field</span>
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center py-2" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+                <span class="font-weight-bold text-dark field-order-title">Question / Field</span>
                 <div class="d-flex align-items-center" style="gap: 6px;">
-                    <button type="button" class="btn btn-xs btn-outline-light btn-sm move-up-btn" title="Move Up"><i class="fa fa-arrow-up"></i></button>
-                    <button type="button" class="btn btn-xs btn-outline-light btn-sm move-down-btn" title="Move Down"><i class="fa fa-arrow-down"></i></button>
+                    <button type="button" class="btn btn-xs btn-outline-secondary btn-sm move-up-btn" title="Move Up"><i class="fa fa-arrow-up"></i></button>
+                    <button type="button" class="btn btn-xs btn-outline-secondary btn-sm move-down-btn" title="Move Down"><i class="fa fa-arrow-down"></i></button>
                     <button type="button" class="btn btn-xs btn-outline-info btn-sm duplicate-field-btn" title="Duplicate"><i class="fa fa-copy"></i></button>
                     <button type="button" class="btn btn-xs btn-outline-danger btn-sm remove-field-btn" title="Remove"><i class="fa fa-trash"></i></button>
                 </div>
@@ -269,7 +324,7 @@
                 <input type="hidden" name="fields[${idx}][id]" value="${escapeHtml(data.id || '')}">
                 <div class="row">
                     <div class="col-md-5 mb-2">
-                        <label class="form-label text-light small">Field Label / Question <span class="text-danger">*</span></label>
+                        <label class="form-label text-dark small">Field Label / Question <span class="text-danger">*</span></label>
                         <input type="text"
                                name="fields[${idx}][label]"
                                class="form-control field-label-input ${labelError ? 'is-invalid' : ''}"
@@ -279,13 +334,13 @@
                         ${labelError ? `<div class="invalid-feedback d-block">${escapeHtml(labelError)}</div>` : ''}
                     </div>
                     <div class="col-md-4 mb-2">
-                        <label class="form-label text-light small">Input Type <span class="text-danger">*</span></label>
+                        <label class="form-label text-dark small">Input Type <span class="text-danger">*</span></label>
                         <select name="fields[${idx}][type]" class="form-control field-type-select">
                             ${typeOptionsHtml}
                         </select>
                     </div>
                     <div class="col-md-3 mb-2 d-flex align-items-end">
-                        <div class="p-2 rounded border border-secondary w-100">
+                        <div class="p-2 rounded light-surface w-100">
                             <div class="form-check mb-0">
                                 <input type="hidden" name="fields[${idx}][is_required]" value="0">
                                 <input class="form-check-input field-required-input"
@@ -294,7 +349,7 @@
                                        name="fields[${idx}][is_required]"
                                        value="1"
                                        ${isReq ? 'checked' : ''}>
-                                <label class="form-check-label text-white" for="req_${idx}">Required</label>
+                                <label class="form-check-label text-dark" for="req_${idx}">Required</label>
                             </div>
                         </div>
                     </div>
@@ -309,9 +364,9 @@
                            value="${escapeHtml(data.placeholder || '')}">
                 </div>
 
-                <div class="options-section mt-3 p-3 rounded" style="background: rgba(89,105,255,0.08); border: 1px dashed rgba(89,105,255,0.35);">
+                <div class="options-section mt-3 p-3 rounded" style="background: #f5f7ff; border: 1px dashed #a5b4fc;">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="small font-weight-bold text-light">Options List</span>
+                        <span class="small font-weight-bold text-dark">Options List</span>
                         <button type="button" class="btn btn-sm btn-outline-primary add-option-btn">
                             <i class="fa fa-plus mr-1"></i> Add Option
                         </button>
@@ -320,13 +375,13 @@
                     ${optionsError ? `<div class="text-danger small mt-1">${escapeHtml(optionsError)}</div>` : ''}
                 </div>
 
-                <div class="file-types-section mt-3 p-3 rounded" style="background: rgba(46,197,81,0.08); border: 1px dashed rgba(46,197,81,0.35);">
-                    <div class="small font-weight-bold text-light mb-2">Allowed File Types (User can only upload checked types, max 5MB):</div>
+                <div class="file-types-section mt-3 p-3 rounded" style="background: #f0fdf4; border: 1px dashed #86efac;">
+                    <div class="small font-weight-bold text-dark mb-2">Allowed File Types (User can only upload checked types, max 5MB):</div>
                     <div>${fileCheckboxesHtml}</div>
                     ${fileTypesError ? `<div class="text-danger small mt-1">${escapeHtml(fileTypesError)}</div>` : ''}
                 </div>
 
-                <div class="image-info-section mt-3 p-2 rounded small text-info" style="background: rgba(23,162,184,0.1); border: 1px solid rgba(23,162,184,0.3);">
+                <div class="image-info-section mt-3 p-2 rounded small" style="background: #ecfeff; border: 1px solid #a5f3fc; color: #0e7490;">
                     <i class="fa fa-image mr-1"></i> Users will see an instant image preview before uploading (JPG, PNG, GIF, WEBP, max 5MB).
                 </div>
             </div>
@@ -353,11 +408,28 @@
 
         card.querySelector('.remove-field-btn').addEventListener('click', () => {
             if (container.querySelectorAll('.builder-field-card').length <= 1) {
-                alert('A service must have at least one form field.');
-                return;
+                pendingFieldCardToRemove = null;
+                if (deleteFieldModalBody) {
+                    deleteFieldModalBody.textContent = 'A service must have at least one form field.';
+                }
+                if (confirmDeleteFieldBtn) {
+                    confirmDeleteFieldBtn.style.display = 'none';
+                }
+            } else {
+                pendingFieldCardToRemove = card;
+                const labelVal = card.querySelector('.field-label-input')?.value?.trim();
+                if (deleteFieldModalBody) {
+                    deleteFieldModalBody.textContent = labelVal
+                        ? 'Are you sure you want to remove the field "' + labelVal + '"?'
+                        : 'Are you sure you want to remove this form field?';
+                }
+                if (confirmDeleteFieldBtn) {
+                    confirmDeleteFieldBtn.style.display = '';
+                }
             }
-            card.remove();
-            refreshFieldTitles();
+            if (window.jQuery) {
+                window.jQuery('#deleteFieldModal').modal('show');
+            }
         });
 
         card.querySelector('.move-up-btn').addEventListener('click', () => {
@@ -418,7 +490,8 @@
     }
 
     initialFields.forEach((f, idx) => {
-        container.appendChild(buildFieldCard(f, idx));
+        const errKey = f && f.error_key !== undefined ? f.error_key : idx;
+        container.appendChild(buildFieldCard(f, errKey));
     });
     refreshFieldTitles();
 

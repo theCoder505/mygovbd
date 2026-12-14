@@ -3,14 +3,15 @@
 @section('page-title', 'Dynamic Services')
 
 @section('css')
+@include('services._light-theme')
 <style>
     .service-icon-thumb {
         width: 44px;
         height: 44px;
         object-fit: cover;
         border-radius: 8px;
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid #cbd5e1;
+        background: #f8fafc;
     }
     .service-icon-placeholder {
         width: 44px;
@@ -19,23 +20,9 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        background: rgba(89, 105, 255, 0.2);
-        color: #8ea0ff;
-        border: 1px solid rgba(89, 105, 255, 0.35);
-    }
-    .table-dark-custom td, .table-dark-custom th {
-        border-color: rgba(255, 255, 255, 0.1) !important;
-        vertical-align: middle !important;
-    }
-    .form-control option {
-        background: #191E3A;
-        color: #ffffff;
-    }
-    .form-control {
-        color: #e2e8f0;
-    }
-    .form-control::placeholder {
-        color: #8a94ad;
+        background: #eef2ff;
+        color: #4f46e5;
+        border: 1px solid #c7d2fe;
     }
 </style>
 @endsection
@@ -45,7 +32,7 @@
     <div class="card-body p-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-4" style="gap: 12px;">
             <div>
-                <h3 class="mb-1 text-white">Dynamic Services</h3>
+                <h3 class="mb-1 text-dark">Dynamic Services</h3>
                 <p class="text-muted mb-0">
                     Create Google-Form-style services, manage fields, pricing, status, and user submissions.
                 </p>
@@ -79,19 +66,19 @@
 
         <div class="row mb-4">
             <div class="col-md-4 mb-2">
-                <div class="p-3 rounded" style="background: rgba(89, 105, 255, 0.15); border: 1px solid rgba(89, 105, 255, 0.3);">
+                <div class="p-3 rounded" style="background: #eef2ff; border: 1px solid #c7d2fe;">
                     <div class="small text-muted">Total Services</div>
-                    <h4 class="mb-0 text-white">{{ $totalServices }}</h4>
+                    <h4 class="mb-0 text-dark">{{ $totalServices }}</h4>
                 </div>
             </div>
             <div class="col-md-4 mb-2">
-                <div class="p-3 rounded" style="background: rgba(46, 197, 81, 0.15); border: 1px solid rgba(46, 197, 81, 0.3);">
+                <div class="p-3 rounded" style="background: #ecfdf5; border: 1px solid #a7f3d0;">
                     <div class="small text-muted">Active Services</div>
                     <h4 class="mb-0 text-success">{{ $activeServices }}</h4>
                 </div>
             </div>
             <div class="col-md-4 mb-2">
-                <div class="p-3 rounded" style="background: rgba(239, 23, 44, 0.15); border: 1px solid rgba(239, 23, 44, 0.3);">
+                <div class="p-3 rounded" style="background: #fef2f2; border: 1px solid #fecaca;">
                     <div class="small text-muted">Disabled Services</div>
                     <h4 class="mb-0 text-danger">{{ $totalServices - $activeServices }}</h4>
                 </div>
@@ -107,12 +94,12 @@
 
         <form method="GET" action="{{ route('admin.services.index') }}" class="row align-items-end mb-3">
             <div class="col-md-6 mb-2">
-                <label class="form-label text-light">Search</label>
+                <label class="form-label text-dark">Search</label>
                 <input type="text" name="search" value="{{ $search }}" class="form-control"
                        placeholder="Search by service name or tagline...">
             </div>
             <div class="col-md-3 mb-2">
-                <label class="form-label text-light">Status</label>
+                <label class="form-label text-dark">Status</label>
                 <select name="status" class="form-control">
                     <option value="">All Status</option>
                     <option value="active" @selected($status === 'active')>Active</option>
@@ -122,13 +109,13 @@
             <div class="col-md-3 mb-2 d-flex" style="gap: 8px;">
                 <button type="submit" class="btn btn-primary flex-fill">Filter</button>
                 @if ($search !== '' || $status)
-                    <a href="{{ route('admin.services.index') }}" class="btn btn-outline-light">Reset</a>
+                    <a href="{{ route('admin.services.index') }}" class="btn btn-outline-secondary">Reset</a>
                 @endif
             </div>
         </form>
 
         <div class="table-responsive">
-            <table class="table table-dark-custom">
+            <table class="table table-light-custom">
                 <thead>
                     <tr>
                         <th>Service</th>
@@ -145,7 +132,7 @@
                             <td>
                                 <div class="d-flex align-items-center" style="gap: 12px;">
                                     @if ($service->icon_path)
-                                        <img src="{{ asset('storage/' . $service->icon_path) }}"
+                                        <img src="{{ service_media_url($service->icon_path) }}"
                                              alt="{{ $service->name }}"
                                              class="service-icon-thumb">
                                     @else
@@ -154,7 +141,7 @@
                                         </span>
                                     @endif
                                     <div>
-                                        <div class="font-weight-bold text-white">{{ $service->name }}</div>
+                                        <div class="font-weight-bold text-dark">{{ $service->name }}</div>
                                         @if ($service->tagline)
                                             <small class="text-muted">{{ $service->tagline }}</small>
                                         @endif
@@ -171,7 +158,7 @@
                             </td>
                             <td>
                                 <a href="{{ route('admin.services.submissions', $service->id) }}"
-                                   class="btn btn-sm btn-outline-info">
+                                   class="btn btn-sm btn-submissions-dark">
                                     <i class="fa fa-inbox mr-1"></i>
                                     {{ $service->submissions_count }} Results
                                     @if ($service->pending_submissions_count > 0)
@@ -213,7 +200,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-5">
+                            <td colspan="6" class="text-center text-muted py-5">
                                 No dynamic services created yet. Click <strong>Create New Service</strong> to build your first form!
                             </td>
                         </tr>
@@ -234,20 +221,20 @@
 <!-- Delete Service Confirmation Modal -->
 <div class="modal fade" id="deleteServiceModal" tabindex="-1" role="dialog" aria-labelledby="deleteServiceModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" role="document">
-        <div class="modal-content text-white border-secondary">
-            <div class="modal-header border-secondary">
-                <h5 class="modal-title text-white" id="deleteServiceModalLabel">
+        <div class="modal-content text-dark">
+            <div class="modal-header">
+                <h5 class="modal-title text-dark" id="deleteServiceModalLabel">
                     <i class="fa fa-exclamation-triangle text-danger mr-2"></i>Confirm Delete Service
                 </h5>
-                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
             <div class="modal-body">
                 <p class="mb-2">Are you sure you want to permanently delete service <strong id="deleteServiceName"></strong>?</p>
-                <p class="text-warning small mb-0" id="deleteServiceWarning"></p>
+                <p class="text-danger small mb-0" id="deleteServiceWarning"></p>
             </div>
-            <div class="modal-footer border-secondary">
+            <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
                 <form id="deleteServiceForm" method="POST" action="">
                     @csrf
@@ -262,17 +249,17 @@
 <!-- Disable All Confirmation Modal -->
 <div class="modal fade" id="toggleAllModal" tabindex="-1" role="dialog" aria-labelledby="toggleAllModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" role="document">
-        <div class="modal-content text-white border-secondary">
-            <div class="modal-header border-secondary">
-                <h5 class="modal-title text-white" id="toggleAllModalLabel">Disable All Services</h5>
-                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+        <div class="modal-content text-dark">
+            <div class="modal-header">
+                <h5 class="modal-title text-dark" id="toggleAllModalLabel">Disable All Services</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
             <div class="modal-body">
                 Are you sure you want to mark <strong>all services</strong> as disabled? Users will not be able to submit any service until re-enabled.
             </div>
-            <div class="modal-footer border-secondary">
+            <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
                 <form action="{{ route('admin.services.toggle-all') }}" method="POST">
                     @csrf

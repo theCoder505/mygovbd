@@ -188,13 +188,14 @@ class DynamicServiceTest extends TestCase
         $this->assertEquals('Verified and approved.', $submission->admin_note);
         Storage::disk('public')->assertExists($submission->result_file_path);
 
-        // User sees result on service page
+        // User sees result on service page (icon shown, no filename)
         $this->actingAs($user)
             ->get(route('services.show', $service->slug))
             ->assertOk()
             ->assertSee('Completed')
             ->assertSee('Verified and approved.')
-            ->assertSee('result.pdf');
+            ->assertDontSee('result.pdf')
+            ->assertSee('fa-file-pdf');
     }
 
     public function test_insufficient_wallet_blocks_submission_and_disabled_service_blocks_submission()

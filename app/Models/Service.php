@@ -2,15 +2,46 @@
 
 namespace App\Models;
 
+use App\Notifications\ServiceSubmissionAcceptedNotification;
+use App\Notifications\ServiceSubmittedNotification;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class Service extends Model
 {
     use HasFactory;
+
+    protected static function booted()
+    {
+        static::deleting(function (Service $service) {
+            static::deleteNotificationsFor('service_id', $service->id);
+        });
+    }
+
+    public static function deleteNotificationsFor(string $dataKey, int $targetId): void
+    {
+        if (! Schema::hasTable('notifications')) {
+            return;
+        }
+
+        $ids = DatabaseNotification::whereIn('type', [
+            ServiceSubmittedNotification::class,
+            ServiceSubmissionAcceptedNotification::class,
+        ])
+            ->get(['id', 'data'])
+            ->filter(fn (DatabaseNotification $n) => (int) ($n->data[$dataKey] ?? 0) === $targetId)
+            ->pluck('id')
+            ->all();
+
+        if ($ids !== []) {
+            DatabaseNotification::whereIn('id', $ids)->delete();
+        }
+    }
 
     protected $fillable = [
         'name',

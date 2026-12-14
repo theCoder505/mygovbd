@@ -137,10 +137,31 @@ Route::group(['middleware' => 'auth'], function () {
         Route::delete('/{service}/submissions/{submission}', [\App\Http\Controllers\Admin\ServiceController::class, 'destroySubmission'])->name('submissions.destroy');
     });
 
+    // Admin Notifications
+    Route::prefix('admin/notifications')->name('admin.notifications.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\NotificationController::class, 'index'])->name('index');
+        Route::get('/{id}/visit', [\App\Http\Controllers\Admin\NotificationController::class, 'visit'])->name('visit');
+        Route::post('/mark-all-read', [\App\Http\Controllers\Admin\NotificationController::class, 'markAllAsRead'])->name('mark-all-read');
+        Route::delete('/bulk-destroy', [\App\Http\Controllers\Admin\NotificationController::class, 'bulkDestroy'])->name('bulk-destroy');
+        Route::post('/{id}/mark-read', [\App\Http\Controllers\Admin\NotificationController::class, 'markAsRead'])->name('mark-read');
+        Route::delete('/{id}', [\App\Http\Controllers\Admin\NotificationController::class, 'destroy'])->name('destroy');
+    });
+
+    // User Notifications
+    Route::prefix('notifications')->name('notifications.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\NotificationController::class, 'index'])->name('index');
+        Route::get('/{id}/visit', [\App\Http\Controllers\NotificationController::class, 'visit'])->name('visit');
+        Route::post('/mark-all-read', [\App\Http\Controllers\NotificationController::class, 'markAllAsRead'])->name('mark-all-read');
+        Route::delete('/bulk-destroy', [\App\Http\Controllers\NotificationController::class, 'bulkDestroy'])->name('bulk-destroy');
+        Route::post('/{id}/mark-read', [\App\Http\Controllers\NotificationController::class, 'markAsRead'])->name('mark-read');
+        Route::delete('/{id}', [\App\Http\Controllers\NotificationController::class, 'destroy'])->name('destroy');
+    });
+
     // Dynamic Services (User)
     Route::get('/service-media/{path}', [\App\Http\Controllers\UserServiceController::class, 'media'])
         ->where('path', '.*')
         ->name('service.media');
+    Route::get('/services/{service:slug}/submissions/{submission}', [\App\Http\Controllers\UserServiceController::class, 'showSubmission'])->name('services.submissions.show');
     Route::get('/services/{service:slug}', [\App\Http\Controllers\UserServiceController::class, 'show'])->name('services.show');
     Route::post('/services/{service:slug}', [\App\Http\Controllers\UserServiceController::class, 'submit'])->name('services.submit');
 });

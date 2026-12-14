@@ -98,8 +98,66 @@
         @php
             $allDashboardServices = \App\Models\Service::orderBy('id')->get();
             $activeDashboardServicesCount = $allDashboardServices->where('is_active', true)->count();
+            $dashboardNotifications = collect();
+            $dashboardUnreadNotificationsCount = 0;
+            if (\Illuminate\Support\Facades\Schema::hasTable('notifications')) {
+                $dashboardUnreadNotificationsCount = auth()->user()->unreadNotifications()->count();
+                $dashboardNotifications = auth()->user()->notifications()->latest()->limit(6)->get();
+            }
         @endphp
         @if ($role == 1)
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="card shadow-sm border-0">
+                        <div class="card-header bg-dark d-flex flex-wrap justify-content-between align-items-center" style="gap: 10px;">
+                            <div class="d-flex align-items-center" style="gap: 10px;">
+                                <h3 class="mb-0 text-white"><i class="fas fa-bell mr-2"></i>Recent Service Notifications</h3>
+                                @if ($dashboardUnreadNotificationsCount > 0)
+                                    <span class="badge badge-danger">{{ $dashboardUnreadNotificationsCount }} Unread</span>
+                                @endif
+                            </div>
+                            <div class="d-flex flex-wrap" style="gap: 8px;">
+                                @if ($dashboardUnreadNotificationsCount > 0)
+                                    <form action="{{ route('admin.notifications.mark-all-read') }}" method="POST" class="d-inline">
+                                        @csrf
+                                        <button type="submit" class="btn btn-outline-success btn-sm">
+                                            <i class="fa fa-check-double mr-1"></i> Mark All Read
+                                        </button>
+                                    </form>
+                                @endif
+                                <a href="{{ route('admin.notifications.index') }}" class="btn btn-primary btn-sm">
+                                    <i class="fa fa-bell mr-1"></i> View All Notifications
+                                </a>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            @forelse ($dashboardNotifications as $notification)
+                                @php
+                                    $nData = $notification->data ?? [];
+                                    $isUnread = is_null($notification->read_at);
+                                    $nServiceName = $nData['service_name'] ?? 'Service';
+                                    $nMessage = $nData['message'] ?? (($nData['applicant_name'] ?? 'User') . ' submitted ' . $nServiceName);
+                                @endphp
+                                <a href="{{ route('admin.notifications.visit', $notification->id) }}"
+                                    class="d-flex justify-content-between align-items-center py-2 px-3 rounded mb-1 text-decoration-none"
+                                    style="gap: 10px; background: {{ $isUnread ? 'rgba(89, 105, 255, 0.16)' : 'rgba(255, 255, 255, 0.04)' }}; border: 1px solid {{ $isUnread ? 'rgba(89, 105, 255, 0.45)' : 'rgba(255, 255, 255, 0.12)' }};">
+                                    <span class="small text-truncate {{ $isUnread ? 'font-weight-bold text-white' : 'font-weight-normal text-light' }}">
+                                        {{ $nMessage }}
+                                    </span>
+                                    <small class="text-muted flex-shrink-0" style="font-size: 11px;">
+                                        {{ $notification->created_at->diffForHumans() }}
+                                    </small>
+                                </a>
+                            @empty
+                                <div class="text-center text-muted py-3">
+                                    No service submission notifications yet.
+                                </div>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div class="row mb-4">
                 <div class="col-12">
                     <div class="card shadow-sm border-0">
@@ -139,7 +197,60 @@
                     </div>
                 </div>
             </div>
-        @elseif ($allDashboardServices->count() > 0)
+        @else
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="card shadow-sm border-0">
+                        <div class="card-header bg-dark d-flex flex-wrap justify-content-between align-items-center" style="gap: 10px;">
+                            <div class="d-flex align-items-center" style="gap: 10px;">
+                                <h4 class="mb-0 text-white"><i class="fas fa-bell mr-2"></i>My Notifications</h4>
+                                @if ($dashboardUnreadNotificationsCount > 0)
+                                    <span class="badge badge-danger">{{ $dashboardUnreadNotificationsCount }} Unread</span>
+                                @endif
+                            </div>
+                            <div class="d-flex flex-wrap" style="gap: 8px;">
+                                @if ($dashboardUnreadNotificationsCount > 0)
+                                    <form action="{{ route('notifications.mark-all-read') }}" method="POST" class="d-inline">
+                                        @csrf
+                                        <button type="submit" class="btn btn-outline-success btn-sm">
+                                            <i class="fa fa-check-double mr-1"></i> Mark All Read
+                                        </button>
+                                    </form>
+                                @endif
+                                <a href="{{ route('notifications.index') }}" class="btn btn-primary btn-sm">
+                                    <i class="fa fa-bell mr-1"></i> View All Notifications
+                                </a>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            @forelse ($dashboardNotifications as $notification)
+                                @php
+                                    $nData = $notification->data ?? [];
+                                    $isUnread = is_null($notification->read_at);
+                                    $nServiceName = $nData['service_name'] ?? 'Service';
+                                    $nMessage = $nData['message'] ?? "Your application for {$nServiceName} has been accepted.";
+                                @endphp
+                                <a href="{{ route('notifications.visit', $notification->id) }}"
+                                    class="d-flex justify-content-between align-items-center py-2 px-3 rounded mb-1 text-decoration-none"
+                                    style="gap: 10px; background: {{ $isUnread ? 'rgba(46, 197, 81, 0.14)' : 'rgba(255, 255, 255, 0.04)' }}; border: 1px solid {{ $isUnread ? 'rgba(46, 197, 81, 0.45)' : 'rgba(255, 255, 255, 0.12)' }};">
+                                    <span class="small text-truncate {{ $isUnread ? 'font-weight-bold text-white' : 'font-weight-normal text-light' }}">
+                                        {{ $nMessage }}
+                                    </span>
+                                    <small class="text-muted flex-shrink-0" style="font-size: 11px;">
+                                        {{ $notification->created_at->diffForHumans() }}
+                                    </small>
+                                </a>
+                            @empty
+                                <div class="text-center text-muted py-3">
+                                    No notifications yet.
+                                </div>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @if ($allDashboardServices->count() > 0)
             <div class="row mb-4">
                 <div class="col-12">
                     <div class="card shadow-sm border-0">
@@ -185,6 +296,7 @@
                     </div>
                 </div>
             </div>
+            @endif
         @endif
         @if ($role == 1)
             <div class="row">

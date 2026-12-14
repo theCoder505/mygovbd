@@ -6,8 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Service;
 use App\Models\ServiceField;
 use App\Models\ServiceSubmission;
+use App\Notifications\ServiceSubmissionAcceptedNotification;
+use App\Notifications\ServiceSubmittedNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -224,9 +227,12 @@ class ServiceController extends Controller
             }
         }
 
+        Storage::disk('public')->deleteDirectory("service-submissions/{$service->id}");
+        Storage::disk('public')->deleteDirectory("service-results/{$service->id}");
+
         return redirect()
             ->route('admin.services.index')
-            ->with('success', "Service \"{$serviceName}\" and its submissions have been deleted.");
+            ->with('success', "Service \"{$serviceName}\" and all related data have been deleted.");
     }
 
     public function submissions(Request $request, Service $service)
@@ -270,6 +276,15 @@ class ServiceController extends Controller
         $this->ensureAdmin();
         abort_unless($submission->service_id === $service->id, 404);
 
+        if (Schema::hasTable('notifications')) {
+            auth()->user()
+                ->unreadNotifications()
+                ->where('type', ServiceSubmittedNotification::class)
+                ->get()
+                ->filter(fn ($notification) => (int) ($notification->data['submission_id'] ?? 0) === (int) $submission->id)
+                ->each->markAsRead();
+        }
+
         $submission->load(['user', 'reviewer']);
 
         return view('admin.services.submission-show', [
@@ -294,6 +309,10 @@ class ServiceController extends Controller
         $newResultPath = null;
         $newResultName = $submission->result_file_name;
         $oldResultToDelete = null;
+
+        $previousStatus = (string) $submission->status;
+        $previousNote = (string) ($submission->admin_note ?? '');
+        $previousResultPath = $submission->result_file_path;
 
         try {
             if ($request->hasFile('result_file')) {
@@ -323,6 +342,17 @@ class ServiceController extends Controller
 
             if ($oldResultToDelete && Storage::disk('public')->exists($oldResultToDelete)) {
                 Storage::disk('public')->delete($oldResultToDelete);
+            }
+
+            $hasResultChange = $previousStatus !== (string) $submission->status
+                || $previousNote !== (string) ($submission->admin_note ?? '')
+                || $previousResultPath !== $submission->result_file_path;
+
+            if ($hasResultChange && Schema::hasTable('notifications')) {
+                $submission->loadMissing(['service', 'user', 'reviewer']);
+                if ($submission->user) {
+                    $submission->user->notify(new ServiceSubmissionAcceptedNotification($submission));
+                }
             }
 
             return redirect()
@@ -433,6 +463,12 @@ class ServiceController extends Controller
         $existingFields = $service->fields()->get()->keyBy('id');
         $keptIds = [];
         $usedKeys = [];
+
+        // Temporarily prefix existing field_keys so renaming/swapping keys never hits the unique constraint
+        foreach ($existingFields as $existingField) {
+            $tmpKey = '__tmp_' . $existingField->id . '_' . Str::limit($existingField->field_key, 180, '');
+            $existingField->update(['field_key' => $tmpKey]);
+        }
 
         foreach (array_values($submittedFields) as $sortOrder => $rawField) {
             $fieldId = isset($rawField['id']) && $rawField['id'] !== '' ? (int) $rawField['id'] : null;

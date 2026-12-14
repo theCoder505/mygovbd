@@ -3,33 +3,15 @@
 @section('page-title', $service->name)
 
 @section('css')
+    @include('services._light-theme')
     <style>
-        .form-control option {
-            background: #191E3A;
-            color: #ffffff;
-        }
-
-        .form-control {
-            color: #e2e8f0;
-        }
-
-        .form-control::placeholder {
-            color: #8a94ad;
-        }
-
-        .table-dark-custom td,
-        .table-dark-custom th {
-            border-color: rgba(255, 255, 255, 0.1) !important;
-            vertical-align: middle !important;
-        }
-
         .image-preview-box {
             display: none;
             margin-top: 10px;
             padding: 10px;
             border-radius: 8px;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px dashed rgba(255, 255, 255, 0.25);
+            background: #f8fafc;
+            border: 1px dashed #cbd5e1;
         }
 
         .image-preview-box img {
@@ -45,7 +27,13 @@
             display: block;
         }
 
-        .border-secondary div label {
+        .choice-box {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+        }
+
+        .choice-box div label {
             cursor: pointer;
         }
 
@@ -54,8 +42,8 @@
             display: flex;
             align-items: stretch;
             overflow: hidden;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            background: #fff5f5;
+            border: 1px solid #fecaca !important;
         }
 
         .service-ticker-label {
@@ -90,6 +78,8 @@
             white-space: nowrap;
             will-change: transform;
             visibility: hidden;
+            color: #7f1d1d;
+            font-weight: 600;
             /* shown by JS once measured, so it never flashes at the left */
         }
 
@@ -136,16 +126,16 @@
             <div class="d-flex flex-wrap justify-content-between align-items-center" style="gap: 16px;">
                 <div class="d-flex align-items-center" style="gap: 14px;">
                     @if ($service->icon_path)
-                        <img src="{{ asset('storage/' . $service->icon_path) }}" alt="{{ $service->name }}"
-                            style="width: 56px; height: 56px; object-fit: cover; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);">
+                        <img src="{{ service_media_url($service->icon_path) }}" alt="{{ $service->name }}"
+                            style="width: 56px; height: 56px; object-fit: cover; border-radius: 10px; border: 1px solid #cbd5e1;">
                     @else
                         <span class="d-inline-flex align-items-center justify-content-center rounded"
-                            style="width: 56px; height: 56px; background: rgba(89,105,255,0.2); color: #8ea0ff; font-size: 24px;">
+                            style="width: 56px; height: 56px; background: #eef2ff; color: #4f46e5; border: 1px solid #c7d2fe; font-size: 24px;">
                             <i class="fa fa-concierge-bell"></i>
                         </span>
                     @endif
                     <div>
-                        <h3 class="mb-1 text-white">{{ $service->name }}</h3>
+                        <h3 class="mb-1 text-dark">{{ $service->name }}</h3>
                         @if ($service->tagline)
                             <p class="text-muted mb-0">{{ $service->tagline }}</p>
                         @endif
@@ -154,15 +144,15 @@
 
                 <div class="d-flex flex-wrap align-items-center" style="gap: 10px;">
                     <div class="px-3 py-2 rounded"
-                        style="background: rgba(89,105,255,0.16); border: 1px solid rgba(89,105,255,0.35);">
+                        style="background: #eef2ff; border: 1px solid #c7d2fe;">
                         <div class="small text-muted">Service Fee</div>
-                        <div class="font-weight-bold text-white">
+                        <div class="font-weight-bold text-dark">
                             {{ $price > 0 ? number_format($price, 2) . ' TK' : 'Free' }}
                         </div>
                     </div>
                     @if (!$isAdmin)
                         <div class="px-3 py-2 rounded"
-                            style="background: rgba(46,197,81,0.14); border: 1px solid rgba(46,197,81,0.35);">
+                            style="background: {{ $hasEnoughBalance ? '#ecfdf5' : '#fef2f2' }}; border: 1px solid {{ $hasEnoughBalance ? '#a7f3d0' : '#fecaca' }};">
                             <div class="small text-muted">Your Wallet Balance</div>
                             <div class="font-weight-bold {{ $hasEnoughBalance ? 'text-success' : 'text-danger' }}">
                                 {{ number_format($walletBalance, 2) }} TK
@@ -171,7 +161,7 @@
                     @endif
                     @if ($isAdmin)
                         <a href="{{ route('admin.services.submissions', $service->id) }}"
-                            class="btn btn-outline-info btn-sm">
+                            class="btn btn-submissions-dark btn-sm">
                             <i class="fa fa-inbox mr-1"></i> Admin Results
                         </a>
                     @endif
@@ -183,7 +173,7 @@
                 <div class="mt-3 rounded service-ticker" aria-label="{{ $tickerDescription }}">
                     <span class="service-ticker-label"><i class="fa fa-bullhorn mr-1"></i>Notice</span>
                     <div class="service-ticker-viewport">
-                        <div class="service-ticker-track text-light">
+                        <div class="service-ticker-track">
                             <span class="service-ticker-text">{{ $tickerDescription }}</span>
                         </div>
                     </div>
@@ -207,8 +197,8 @@
         </div>
     @else
         <div class="card shadow-sm border-0 mb-4">
-            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-                <h4 class="mb-0 text-white"><i class="fa fa-edit mr-2"></i>Application Form</h4>
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h4 class="mb-0 text-dark"><i class="fa fa-edit text-primary mr-2"></i>Application Form</h4>
                 @if (!$isAdmin && $price > 0)
                     <span class="badge badge-info px-2 py-1">{{ number_format($price, 2) }} TK will be deducted from
                         wallet</span>
@@ -255,7 +245,7 @@
                             @endphp
 
                             <div class="{{ $colClass }} mb-3">
-                                <label class="form-label text-light font-weight-bold">
+                                <label class="form-label text-dark font-weight-bold">
                                     {{ $field->label }}
                                     @if ($field->is_required)
                                         <span class="text-danger">*</span>
@@ -293,14 +283,14 @@
                                         @endforeach
                                     </select>
                                 @elseif ($field->type === 'radio')
-                                    <div class="p-2 rounded border border-secondary">
+                                    <div class="p-2 choice-box">
                                         @foreach ($field->options ?? [] as $optIndex => $opt)
                                             <div class="form-check form-check-inline mr-4 my-1">
                                                 <input class="form-check-input" type="radio" name="{{ $inputName }}"
                                                     id="radio_{{ $field->id }}_{{ $optIndex }}"
                                                     value="{{ $opt }}" @checked($oldVal === $opt)
                                                     {{ $field->is_required ? 'required' : '' }}>
-                                                <label class="form-check-label text-white"
+                                                <label class="form-check-label text-dark"
                                                     for="radio_{{ $field->id }}_{{ $optIndex }}">
                                                     {{ $opt }}
                                                 </label>
@@ -309,14 +299,14 @@
                                     </div>
                                 @elseif ($field->type === 'checkbox')
                                     @php $oldChecked = is_array($oldVal) ? $oldVal : []; @endphp
-                                    <div class="p-2 rounded border border-secondary">
+                                    <div class="p-2 choice-box">
                                         @foreach ($field->options ?? [] as $optIndex => $opt)
                                             <div class="form-check form-check-inline mr-4 my-1">
                                                 <input class="form-check-input" type="checkbox"
                                                     name="{{ $inputName }}[]"
                                                     id="chk_{{ $field->id }}_{{ $optIndex }}"
                                                     value="{{ $opt }}" @checked(in_array($opt, $oldChecked, true))>
-                                                <label class="form-check-label text-white"
+                                                <label class="form-check-label text-dark"
                                                     for="chk_{{ $field->id }}_{{ $optIndex }}">
                                                     {{ $opt }}
                                                 </label>
@@ -336,7 +326,7 @@
                                     <div class="image-preview-box" id="preview_box_{{ $field->id }}">
                                         <img id="preview_img_{{ $field->id }}" src="" alt="Preview">
                                         <div class="d-flex justify-content-between align-items-center">
-                                            <small class="text-light" id="preview_meta_{{ $field->id }}"></small>
+                                            <small class="text-dark" id="preview_meta_{{ $field->id }}"></small>
                                             <button type="button"
                                                 class="btn btn-xs btn-outline-danger btn-sm clear-upload-btn"
                                                 data-field-id="{{ $field->id }}">Clear</button>
@@ -352,15 +342,15 @@
                                         {{ $field->is_required ? 'required' : '' }}>
                                     <small class="text-muted d-block mt-1">
                                         Allowed file types: <span
-                                            class="text-info">{{ $field->allowedFileLabels() }}</span> (Max 5MB)
+                                            class="text-primary font-weight-bold">{{ $field->allowedFileLabels() }}</span> (Max 5MB)
                                     </small>
                                     <div class="text-danger small mt-1" id="file_err_{{ $field->id }}"
                                         style="display:none;"></div>
                                     <div class="image-preview-box" id="preview_box_{{ $field->id }}">
                                         <img id="preview_img_{{ $field->id }}" src="" alt="Preview"
-                                            style="display:none;">
+                                             style="display:none;">
                                         <div class="d-flex justify-content-between align-items-center">
-                                            <small class="text-light" id="preview_meta_{{ $field->id }}"></small>
+                                            <small class="text-dark" id="preview_meta_{{ $field->id }}"></small>
                                             <button type="button"
                                                 class="btn btn-xs btn-outline-danger btn-sm clear-upload-btn"
                                                 data-field-id="{{ $field->id }}">Clear</button>
@@ -401,13 +391,13 @@
 
     <!-- User's Submissions / Results List for this Service -->
     <div class="card shadow-sm border-0">
-        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-            <h4 class="mb-0 text-white"><i class="fa fa-list-alt mr-2"></i>My Submissions &amp; Results</h4>
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h4 class="mb-0 text-dark"><i class="fa fa-list-alt text-primary mr-2"></i>My Submissions &amp; Results</h4>
             <span class="badge badge-secondary">{{ $submissions->total() }} Total</span>
         </div>
         <div class="card-body p-4">
             <div class="table-responsive">
-                <table class="table table-dark-custom">
+                <table class="table table-light-custom">
                     <thead>
                         <tr>
                             <th>Submitted Data</th>
@@ -426,22 +416,26 @@
                                         <div class="small mb-1">
                                             <span class="text-muted">{{ $entry['label'] ?? 'Field' }}:</span>
                                             @if (($entry['type'] ?? '') === 'image' && !empty($entry['value']))
-                                                <a href="{{ asset('storage/' . $entry['value']) }}" target="_blank"
-                                                    class="ml-1">
-                                                    <img src="{{ asset('storage/' . $entry['value']) }}" alt="Thumb"
-                                                        style="width: 28px; height: 28px; object-fit: cover; border-radius: 4px;">
-                                                </a>
+                                                <span class="ml-1">
+                                                    @include('services._file-preview', [
+                                                        'path' => $entry['value'],
+                                                        'compact' => true,
+                                                    ])
+                                                </span>
                                             @elseif (($entry['type'] ?? '') === 'file' && !empty($entry['value']))
-                                                <a href="{{ asset('storage/' . $entry['value']) }}" target="_blank"
-                                                    class="badge badge-info ml-1">
-                                                    {{ $entry['original_name'] ?? 'File' }}
-                                                </a>
+                                                <span class="ml-1">
+                                                    @include('services._file-preview', [
+                                                        'path' => $entry['value'],
+                                                        'ext' => $entry['extension'] ?? pathinfo($entry['value'], PATHINFO_EXTENSION),
+                                                        'compact' => true,
+                                                    ])
+                                                </span>
                                             @elseif (is_array($entry['value'] ?? null))
                                                 <span
-                                                    class="text-white">{{ implode(', ', $entry['value']) ?: '-' }}</span>
+                                                    class="text-dark">{{ implode(', ', $entry['value']) ?: '-' }}</span>
                                             @else
                                                 <span
-                                                    class="text-white">{{ \Illuminate\Support\Str::limit((string) ($entry['value'] ?? '-'), 40) }}</span>
+                                                    class="text-dark">{{ \Illuminate\Support\Str::limit((string) ($entry['value'] ?? '-'), 40) }}</span>
                                             @endif
                                         </div>
                                     @endforeach
@@ -457,33 +451,41 @@
                                 </td>
                                 <td style="max-width: 240px;">
                                     @if ($submission->admin_note)
-                                        <div class="small text-light">
+                                        <div class="small text-dark">
                                             {{ \Illuminate\Support\Str::limit($submission->admin_note, 65) }}</div>
                                     @else
                                         <span class="small text-muted">Awaiting review</span>
                                     @endif
                                     @if ($submission->result_file_path)
-                                        <a href="{{ asset('storage/' . $submission->result_file_path) }}" target="_blank"
-                                            class="badge badge-success mt-1">
-                                            <i class="fa fa-download mr-1"></i>
-                                            Download Result
-                                        </a>
+                                        <div class="mt-1">
+                                            @include('services._file-preview', [
+                                                'path' => $submission->result_file_path,
+                                                'ext' => pathinfo($submission->result_file_name ?: $submission->result_file_path, PATHINFO_EXTENSION),
+                                                'compact' => true,
+                                            ])
+                                        </div>
                                     @endif
                                 </td>
                                 <td>
                                     <small
-                                        class="text-light">{{ $submission->created_at->format('d M, Y h:i A') }}</small>
+                                        class="text-dark">{{ $submission->created_at->format('d M, Y h:i A') }}</small>
                                 </td>
                                 <td>
-                                    <button type="button" class="btn btn-sm btn-outline-info" data-toggle="modal"
-                                        data-target="#userSubmissionModal{{ $submission->id }}">
-                                        <i class="fa fa-eye mr-1"></i> View
-                                    </button>
+                                    <div class="d-flex flex-wrap" style="gap: 6px;">
+                                        <a href="{{ route('services.submissions.show', [$service->slug, $submission->id]) }}"
+                                            class="btn btn-sm btn-primary">
+                                            <i class="fa fa-external-link-alt mr-1"></i> Details
+                                        </a>
+                                        <button type="button" class="btn btn-sm btn-outline-primary" data-toggle="modal"
+                                            data-target="#userSubmissionModal{{ $submission->id }}">
+                                            <i class="fa fa-eye mr-1"></i> View
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="text-center text-muted py-4">
+                                <td colspan="6" class="text-center text-muted py-4">
                                     You have not submitted this service form yet.
                                 </td>
                             </tr>
@@ -506,18 +508,17 @@
         <div class="modal fade" id="userSubmissionModal{{ $submission->id }}" tabindex="-1" role="dialog"
             aria-hidden="true">
             <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
-                <div class="modal-content text-white border-secondary">
-                    <div class="modal-header border-secondary">
-                        <h5 class="modal-title text-white">
+                <div class="modal-content text-dark">
+                    <div class="modal-header">
+                        <h5 class="modal-title text-dark">
                             {{ $service->name }}
                         </h5>
-                        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                             <span aria-hidden="true">&times;</span>
                         </button>
                     </div>
                     <div class="modal-body">
-                        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 p-2 rounded"
-                            style="background: rgba(255,255,255,0.05);">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 p-2 rounded light-surface">
                             <div>
                                 <span
                                     class="badge {{ $submission->statusBadgeClass() }} mr-2">{{ $submission->status }}</span>
@@ -530,47 +531,53 @@
 
                         @if ($submission->admin_note || $submission->result_file_path)
                             <div class="p-3 rounded mb-3"
-                                style="background: rgba(46,197,81,0.12); border: 1px solid rgba(46,197,81,0.35);">
+                                style="background: #ecfdf5; border: 1px solid #a7f3d0;">
                                 <h6 class="text-success mb-1"><i class="fa fa-check-circle mr-1"></i>Admin Result /
                                     Remarks</h6>
                                 @if ($submission->admin_note)
-                                    <p class="mb-2 text-white">
+                                    <p class="mb-2 text-dark">
                                         {{ $submission->admin_note }}</p>
                                 @endif
                                 @if ($submission->result_file_path)
-                                    <a href="{{ asset('storage/' . $submission->result_file_path) }}" target="_blank"
-                                        class="btn btn-sm btn-success">
-                                        <i class="fa fa-download mr-1"></i>
-                                        Download Result File
-                                    </a>
+                                    <div class="mt-2">
+                                        @include('services._file-preview', [
+                                            'path' => $submission->result_file_path,
+                                            'ext' => pathinfo($submission->result_file_name ?: $submission->result_file_path, PATHINFO_EXTENSION),
+                                            'maxHeight' => '220px',
+                                        ])
+                                    </div>
                                 @endif
                             </div>
                         @endif
 
-                        <h6 class="text-light mb-2">Submitted Details</h6>
+                        <h6 class="text-dark mb-2">Submitted Details</h6>
                         @foreach ($submission->form_data ?? [] as $entry)
-                            <div class="p-2 mb-2 rounded"
-                                style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);">
+                            <div class="p-2 mb-2 rounded light-surface">
                                 <div class="small text-muted">{{ $entry['label'] ?? 'Field' }}</div>
                                 @if (($entry['type'] ?? '') === 'image' && !empty($entry['value']))
-                                    <a href="{{ asset('storage/' . $entry['value']) }}" target="_blank">
-                                        <img src="{{ asset('storage/' . $entry['value']) }}" alt="Image"
-                                            style="max-width: 100%; max-height: 240px; border-radius: 6px; margin-top: 4px;">
-                                    </a>
+                                    <div class="mt-1">
+                                        @include('services._file-preview', [
+                                            'path' => $entry['value'],
+                                            'maxHeight' => '240px',
+                                        ])
+                                    </div>
                                 @elseif (($entry['type'] ?? '') === 'file' && !empty($entry['value']))
-                                    <a href="{{ asset('storage/' . $entry['value']) }}" target="_blank"
-                                        class="btn btn-sm btn-outline-info mt-1">
-                                        <i class="fa fa-file mr-1"></i> {{ $entry['original_name'] ?? 'Open File' }}
-                                    </a>
+                                    <div class="mt-1">
+                                        @include('services._file-preview', [
+                                            'path' => $entry['value'],
+                                            'ext' => $entry['extension'] ?? pathinfo($entry['value'], PATHINFO_EXTENSION),
+                                            'maxHeight' => '240px',
+                                        ])
+                                    </div>
                                 @elseif (is_array($entry['value'] ?? null))
-                                    <div class="text-white">{{ implode(', ', $entry['value']) ?: '-' }}</div>
+                                    <div class="text-dark">{{ implode(', ', $entry['value']) ?: '-' }}</div>
                                 @else
-                                    <div class="text-white" style="white-space: pre-wrap;">{{ ($entry['value'] ?? '') !== '' ? $entry['value'] : '-' }}</div>
+                                    <div class="text-dark" style="white-space: pre-wrap;">{{ ($entry['value'] ?? '') !== '' ? $entry['value'] : '-' }}</div>
                                 @endif
                             </div>
                         @endforeach
                     </div>
-                    <div class="modal-footer border-secondary">
+                    <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
                     </div>
                 </div>

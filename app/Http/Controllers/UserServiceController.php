@@ -7,8 +7,12 @@ use App\Models\Service;
 use App\Models\ServiceField;
 use App\Models\ServiceSubmission;
 use App\Models\User;
+use App\Notifications\ServiceSubmissionAcceptedNotification;
+use App\Notifications\ServiceSubmittedNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -27,6 +31,25 @@ class UserServiceController extends Controller
         $walletBalance = total_amount();
 
         return view('services.show', compact('service', 'submissions', 'walletBalance'));
+    }
+
+    public function showSubmission(Service $service, ServiceSubmission $submission)
+    {
+        abort_unless($submission->service_id === $service->id, 404);
+        abort_unless((int) $submission->user_id === (int) auth()->id() || (int) auth()->user()->role === 1, 403);
+
+        if (Schema::hasTable('notifications')) {
+            auth()->user()
+                ->unreadNotifications()
+                ->where('type', ServiceSubmissionAcceptedNotification::class)
+                ->get()
+                ->filter(fn ($notification) => (int) ($notification->data['submission_id'] ?? 0) === (int) $submission->id)
+                ->each->markAsRead();
+        }
+
+        $submission->load(['service', 'reviewer']);
+
+        return view('services.submission-show', compact('service', 'submission'));
     }
 
     public function submit(Request $request, Service $service)
@@ -117,6 +140,13 @@ class UserServiceController extends Controller
                     'status' => 'Pending',
                 ]);
             });
+
+            if (Schema::hasTable('notifications')) {
+                $admins = User::where('role', 1)->get();
+                if ($admins->isNotEmpty()) {
+                    Notification::send($admins, new ServiceSubmittedNotification($submission));
+                }
+            }
 
             return redirect()
                 ->route('services.show', $service->slug)

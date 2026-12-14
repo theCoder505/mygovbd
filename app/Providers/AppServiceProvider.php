@@ -37,5 +37,37 @@ class AppServiceProvider extends ServiceProvider
 
             $view->with('sidebarServices', $sidebarServices);
         });
+
+        View::composer(['layouts.dashboard-header', 'layouts.sidebars.*'], function ($view) {
+            $navUnreadNotificationsCount = 0;
+            $navRecentNotifications = collect();
+            $adminUnreadNotificationsCount = 0;
+            $adminRecentNotifications = collect();
+
+            try {
+                if (auth()->check() && Schema::hasTable('notifications')) {
+                    $user = auth()->user();
+                    $navUnreadNotificationsCount = $user->unreadNotifications()->count();
+                    $navRecentNotifications = $user->notifications()->latest()->limit(6)->get();
+
+                    if ((int) $user->role === 1) {
+                        $adminUnreadNotificationsCount = $navUnreadNotificationsCount;
+                        $adminRecentNotifications = $navRecentNotifications;
+                    }
+                }
+            } catch (\Throwable $e) {
+                $navUnreadNotificationsCount = 0;
+                $navRecentNotifications = collect();
+                $adminUnreadNotificationsCount = 0;
+                $adminRecentNotifications = collect();
+            }
+
+            $view->with([
+                'navUnreadNotificationsCount' => $navUnreadNotificationsCount,
+                'navRecentNotifications' => $navRecentNotifications,
+                'adminUnreadNotificationsCount' => $adminUnreadNotificationsCount,
+                'adminRecentNotifications' => $adminRecentNotifications,
+            ]);
+        });
     }
 }

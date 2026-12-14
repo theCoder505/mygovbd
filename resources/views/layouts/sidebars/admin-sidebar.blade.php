@@ -26,10 +26,12 @@
 @endif
 
 
+
+
 @if (auth()->check() && auth()->user()->role != 1 && isset($sidebarServices) && $sidebarServices->count() > 0)
     <li class="nav-item">
-        <a class="nav-link {{ request()->routeIs('services.show') ? 'active' : '' }}"
-            href="#" data-toggle="collapse" aria-expanded="{{ request()->routeIs('services.show') ? 'true' : 'false' }}"
+        <a class="nav-link {{ request()->routeIs('services.show') ? 'active' : '' }}" href="#"
+            data-toggle="collapse" aria-expanded="{{ request()->routeIs('services.show') ? 'true' : 'false' }}"
             data-target="#submenu-sidebar-services" aria-controls="submenu-sidebar-services">
             <i class="fas fa-fw fa-concierge-bell"></i> Services
         </a>
@@ -42,14 +44,16 @@
                             href="{{ route('services.show', $sidebarService->slug) }}"
                             style="gap: 10px; padding-top: 9px; padding-bottom: 9px;">
                             @if ($sidebarService->icon_path)
-                                <img src="{{ service_media_url($sidebarService->icon_path) }}" alt="{{ $sidebarService->name }}"
+                                <img src="{{ service_media_url($sidebarService->icon_path) }}"
+                                    alt="{{ $sidebarService->name }}"
                                     style="width: 28px; height: 28px; min-width: 28px; flex-shrink: 0; object-fit: cover; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2);">
                             @else
                                 <i class="fas fa-fw fa-concierge-bell" style="min-width: 20px; flex-shrink: 0;"></i>
                             @endif
                             <div style="line-height: 1.25; overflow: hidden; flex: 1;">
                                 <div class="d-flex align-items-center justify-content-between" style="gap: 6px;">
-                                    <span class="text-truncate" style="font-weight: 600;">{{ $sidebarService->tagline }}</span>
+                                    <span class="text-truncate"
+                                        style="font-weight: 600;">{{ $sidebarService->tagline }}</span>
                                     @if (!$sidebarService->is_active)
                                         <span class="badge badge-danger"
                                             style="position: static; right: auto; font-size: 10px; padding: 2px 5px;">Disabled</span>
@@ -87,9 +91,11 @@
         href="{{ route('police-clearance.index') }}"><i class="fa fa-fw fa-bars"></i>Police Clearance</a>
 
 
-
-    <a class="nav-link {{ request()->route()->getName() == 'all-users' ? 'active' : '' }} "
-        href="{{ route('all-users') }}"><i class="fa fa-fw fa-user-circle"></i>Users </a>
+    @if (auth()->user()->role == 1)
+        <a class="nav-link {{ request()->route()->getName() == 'all-users' ? 'active' : '' }}" href="{{ route('all-users') }}">
+            <i class="fa fa-fw fa-user-circle"></i>Users 
+        </a>
+    @endif
     <a style="position: relative"
         class="nav-link {{ request()->route()->getName() == 'conversation.admin.index' ? 'active' : '' }} "
         href="{{ route('conversation.admin.index') }}"><i class="fa fa-fw fa-user-circle"></i>Conversations
@@ -100,17 +106,19 @@
                 ->count();
         @endphp
         @if ($conversations > 0)
-            <div style="color:rgb(216, 241, 6);position: absolute; top:0;right:20%;font-weight:bold">New
-                {{ $conversations }}</div>
+            <div style="color:rgb(216, 241, 6);position: absolute; top:0;right:20%;font-weight:bold">
+                New {{ $conversations }}
+            </div>
         @endif
     </a>
 
-    <a class="nav-link {{ request()->route()->getName() == 'recharge' ? 'active' : '' }} "
-        href="{{ route('recharge') }}"><img style="width: 50px" src="{{ asset('logo/bkash.png') }}" alt="">
-        Recharge
-        Account </a>
+    <a class="nav-link {{ request()->route()->getName() == 'recharge' ? 'active' : '' }}" href="{{ route('recharge') }}">
+        <img style="width: 50px" src="{{ asset('logo/bkash.png') }}" alt="">
+        Recharge Account 
+    </a>
     @if (auth()->user()->role == 1)
-        <a class="nav-link {{ request()->route()->getName() == 'setting' ? 'active' : '' }} "
-            href="{{ route('setting') }}"><i class="fa fa-fw fa-cog"></i> Settings </a>
+        <a class="nav-link {{ request()->route()->getName() == 'setting' ? 'active' : '' }}" href="{{ route('setting') }}">
+            <i class="fa fa-fw fa-cog"></i> Settings 
+        </a>
     @endif
 </li>

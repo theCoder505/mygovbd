@@ -10,6 +10,13 @@ class ServiceSubmission extends Model
 {
     use HasFactory;
 
+    protected static function booted()
+    {
+        static::deleting(function (ServiceSubmission $submission) {
+            Service::deleteNotificationsFor('submission_id', $submission->id);
+        });
+    }
+
     public const STATUSES = [
         'Pending',
         'In Review',
