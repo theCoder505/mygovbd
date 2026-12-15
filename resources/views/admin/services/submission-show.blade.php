@@ -181,20 +181,6 @@
                     @csrf
                     @method('PUT')
 
-                    @php
-                        $defaultFormStatus = in_array($submission->status, ['Pending', 'In Review'], true)
-                            ? 'Completed'
-                            : $submission->status;
-                    @endphp
-                    <div class="mb-3">
-                        <label class="form-label text-dark">Status <span class="text-danger">*</span></label>
-                        <select name="status" class="form-control" required>
-                            @foreach ($statuses as $st)
-                                <option value="{{ $st }}" @selected(old('status', $defaultFormStatus) === $st)>{{ $st }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-
                     <div class="mb-3">
                         <label class="form-label text-dark">Result / Admin Note (Visible to User)</label>
                         <textarea name="admin_note"

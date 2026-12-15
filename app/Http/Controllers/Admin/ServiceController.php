@@ -501,11 +501,13 @@ class ServiceController extends Controller
         abort_unless($submission->service_id === $service->id, 404);
 
         $data = $request->validate([
-            'status' => ['required', Rule::in(ServiceSubmission::STATUSES)],
+            'status' => ['nullable', Rule::in(ServiceSubmission::STATUSES)],
             'admin_note' => ['nullable', 'string', 'max:5000'],
             'result_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,pdf,doc,docx,xls,xlsx', 'max:5120'],
             'remove_result_file' => ['nullable', 'boolean'],
         ]);
+
+        $targetStatus = $data['status'] ?? ($submission->status === 'Cancelled' ? 'Cancelled' : 'Completed');
 
         $newResultPath = null;
         $newResultName = $submission->result_file_name;
@@ -528,7 +530,7 @@ class ServiceController extends Controller
             }
 
             $updatePayload = [
-                'status' => $data['status'],
+                'status' => $targetStatus,
                 'admin_note' => $data['admin_note'] ?? null,
                 'reviewed_by' => auth()->id(),
                 'reviewed_at' => now(),
@@ -541,7 +543,7 @@ class ServiceController extends Controller
 
             $submission->update($updatePayload);
 
-            if ($data['status'] === 'Cancelled') {
+            if ($targetStatus === 'Cancelled') {
                 $submission->refundToUser();
             }
 

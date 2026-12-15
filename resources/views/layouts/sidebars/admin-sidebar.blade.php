@@ -104,7 +104,7 @@
             <a class="nav-link {{ $isUngroupedActive ? 'active' : '' }}" href="#"
                 data-toggle="collapse" aria-expanded="{{ $isUngroupedActive ? 'true' : 'false' }}"
                 data-target="#submenu-sidebar-services" aria-controls="submenu-sidebar-services">
-                <i class="fas fa-fw fa-concierge-bell"></i> {{ $ungroupedSidebarLabel }}
+                <i class="fas fa-fw fa-folder"></i> {{ $ungroupedSidebarLabel }}
             </a>
             <div id="submenu-sidebar-services"
                 class="collapse submenu {{ $isUngroupedActive ? 'show' : '' }}">

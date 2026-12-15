@@ -315,12 +315,11 @@ class ServiceGroupTest extends TestCase
         $expectedCopyBlock = "Name: Alfred\nEmail: alfred@gmail.com\nPhone: 01234567891\nImage: {$expectedImageUrl}";
         $this->assertStringContainsString($expectedCopyBlock, $showHtml);
 
-        // Status dropdown defaults to 'Completed' when opened in In Review so clicking Save & Update Result completes it
-        $this->assertMatchesRegularExpression('/<option value="Completed"\s+selected>/i', $showHtml);
+        // Status select input is not shown in Review & Submit Result; saving without status marks it Completed
+        $this->assertStringNotContainsString('name="status"', $showHtml);
 
-        // Admin clicks Save & Update Result with Completed
+        // Admin clicks Save & Update Result (without status input) -> saved as Completed
         $this->actingAs($admin)->put(route('admin.services.submissions.update', [$service->id, $sub1->id]), [
-            'status' => 'Completed',
             'admin_note' => 'Verified',
         ])->assertRedirect();
 
