@@ -462,6 +462,21 @@ class ServiceController extends Controller
                 ->each->markAsRead();
         }
 
+        if ($submission->status === 'Pending') {
+            $submission->update([
+                'status' => 'In Review',
+                'reviewed_by' => auth()->id(),
+                'reviewed_at' => now(),
+            ]);
+
+            if (Schema::hasTable('notifications')) {
+                $submission->loadMissing(['service', 'user']);
+                if ($submission->user) {
+                    $submission->user->notify(new ServiceSubmissionAcceptedNotification($submission));
+                }
+            }
+        }
+
         $submission->load(['user', 'reviewer']);
 
         return view('admin.services.submission-show', [
@@ -469,6 +484,60 @@ class ServiceController extends Controller
             'submission' => $submission,
             'statuses' => ServiceSubmission::STATUSES,
         ]);
+    }
+
+    public function bulkCompleteSubmissions(Request $request, Service $service)
+    {
+        $this->ensureAdmin();
+
+        $data = $request->validate([
+            'submission_ids' => ['required', 'array', 'min:1'],
+            'submission_ids.*' => ['required', 'integer'],
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $data['submission_ids'])));
+
+        $submissions = ServiceSubmission::with(['service', 'user'])
+            ->where('service_id', $service->id)
+            ->whereIn('id', $ids)
+            ->get();
+
+        $updatedCount = 0;
+        $skippedCancelled = 0;
+
+        foreach ($submissions as $submission) {
+            if ($submission->status === 'Cancelled') {
+                $skippedCancelled++;
+                continue;
+            }
+
+            if ($submission->status !== 'Completed') {
+                $submission->update([
+                    'status' => 'Completed',
+                    'reviewed_by' => auth()->id(),
+                    'reviewed_at' => now(),
+                ]);
+                $updatedCount++;
+
+                if (Schema::hasTable('notifications') && $submission->user) {
+                    $submission->user->notify(new ServiceSubmissionAcceptedNotification($submission));
+                }
+            }
+        }
+
+        if ($updatedCount === 0 && $skippedCancelled > 0) {
+            return back()->with('error', 'Cancelled submissions cannot be marked as Completed.');
+        }
+
+        $message = $updatedCount > 0
+            ? "{$updatedCount} " . Str::plural('result', $updatedCount) . ' marked as Completed.'
+            : 'Selected submissions are already marked as Completed.';
+
+        if ($skippedCancelled > 0) {
+            $message .= " ({$skippedCancelled} cancelled submission(s) skipped.)";
+        }
+
+        return back()->with('success', $message);
     }
 
     public function updateSubmission(Request $request, Service $service, ServiceSubmission $submission)

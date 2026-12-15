@@ -55478,3 +55478,12 @@ body::-webkit-scrollbar-corner {
         scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
     }
 }
+
+.nav-left-sidebar .navbar-nav .nav-link.active i {
+    color: #fff;
+}
+.nav-left-sidebar .submenu .nav .nav-item .nav-link.active {
+    background: #3b3f5c;
+    color: #fff;
+    border-radius: 2px;
+}

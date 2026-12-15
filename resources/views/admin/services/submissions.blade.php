@@ -52,8 +52,8 @@
                         data-target="#deleteServiceModal">
                     <i class="fa fa-trash mr-1"></i> Delete Service
                 </button>
-                <a href="{{ route('admin.services.index') }}" class="btn btn-outline-secondary btn-sm">
-                    <i class="fa fa-arrow-left mr-1"></i> All Services
+                <a href="{{ $service->service_group_id ? route('admin.service-groups.show', $service->service_group_id) : route('admin.service-groups.index') }}" class="btn btn-outline-secondary btn-sm">
+                    <i class="fa fa-arrow-left mr-1"></i> {{ $service->service_group_id ? 'Back to Group' : 'Manage Groups' }}
                 </a>
             </div>
         </div>
@@ -84,10 +84,35 @@
             </div>
         </form>
 
+        @if ($submissions->count() > 0)
+            <div class="d-flex flex-wrap justify-content-between align-items-center p-2 px-3 mb-3 rounded light-surface" style="gap: 10px;">
+                <div class="d-flex align-items-center" style="gap: 10px;">
+                    <div class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" id="selectAllSubmissionsToolbar">
+                        <label class="form-check-label text-dark small font-weight-bold" for="selectAllSubmissionsToolbar">
+                            Select All
+                        </label>
+                    </div>
+                    <span class="badge badge-secondary" id="selectedSubmissionsCount">0 selected</span>
+                </div>
+                <form id="bulkCompleteForm" action="{{ route('admin.services.submissions.bulk-complete', $service->id) }}" method="POST" class="d-inline">
+                    @csrf
+                    @method('PATCH')
+                    <div id="bulkCompleteInputs"></div>
+                    <button type="submit" id="bulkCompleteBtn" class="btn btn-sm btn-success" disabled>
+                        <i class="fa fa-check-double mr-1"></i> Mark Selected Completed
+                    </button>
+                </form>
+            </div>
+        @endif
+
         <div class="table-responsive">
             <table class="table table-light-custom">
                 <thead>
                     <tr>
+                        <th style="width: 40px;" class="text-center">
+                            <input type="checkbox" id="selectAllSubmissions" aria-label="Select all submissions">
+                        </th>
                         <th>Applicant</th>
                         <th>Submitted Data Preview</th>
                         <th>Charged</th>
@@ -100,6 +125,12 @@
                 <tbody>
                     @forelse ($submissions as $submission)
                         <tr>
+                            <td class="text-center">
+                                <input type="checkbox"
+                                       class="submission-select-checkbox"
+                                       value="{{ $submission->id }}"
+                                       aria-label="Select submission #{{ $submission->id }}">
+                            </td>
                             <td>
                                 <div class="font-weight-bold text-dark">{{ $submission->user->name ?? 'Deleted User' }}</div>
                                 @if ($submission->user?->mobile)
@@ -197,7 +228,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-5">
+                            <td colspan="8" class="text-center text-muted py-5">
                                 No submissions found for this service yet.
                             </td>
                         </tr>
@@ -324,5 +355,65 @@
             $('#cancelSubmissionRefundNote').text('No fee was charged for this submission.');
         }
     });
+
+    (function () {
+        const selectAllHead = document.getElementById('selectAllSubmissions');
+        const selectAllToolbar = document.getElementById('selectAllSubmissionsToolbar');
+        const checkboxes = Array.from(document.querySelectorAll('.submission-select-checkbox'));
+        const countLabel = document.getElementById('selectedSubmissionsCount');
+        const bulkBtn = document.getElementById('bulkCompleteBtn');
+        const bulkForm = document.getElementById('bulkCompleteForm');
+        const inputsWrap = document.getElementById('bulkCompleteInputs');
+
+        if (!bulkForm || !bulkBtn || !inputsWrap) {
+            return;
+        }
+
+        function syncSelectionUi() {
+            const selected = checkboxes.filter(cb => cb.checked);
+            const allChecked = checkboxes.length > 0 && selected.length === checkboxes.length;
+
+            if (countLabel) {
+                countLabel.textContent = selected.length + ' selected';
+            }
+            bulkBtn.disabled = selected.length === 0;
+            if (selectAllHead) selectAllHead.checked = allChecked;
+            if (selectAllToolbar) selectAllToolbar.checked = allChecked;
+        }
+
+        function toggleAll(checked) {
+            checkboxes.forEach(cb => {
+                cb.checked = checked;
+            });
+            syncSelectionUi();
+        }
+
+        if (selectAllHead) {
+            selectAllHead.addEventListener('change', function () {
+                toggleAll(selectAllHead.checked);
+            });
+        }
+        if (selectAllToolbar) {
+            selectAllToolbar.addEventListener('change', function () {
+                toggleAll(selectAllToolbar.checked);
+            });
+        }
+        checkboxes.forEach(cb => {
+            cb.addEventListener('change', syncSelectionUi);
+        });
+
+        bulkForm.addEventListener('submit', function () {
+            inputsWrap.innerHTML = '';
+            checkboxes.filter(cb => cb.checked).forEach(cb => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'submission_ids[]';
+                input.value = cb.value;
+                inputsWrap.appendChild(input);
+            });
+        });
+
+        syncSelectionUi();
+    })();
 </script>
 @endsection

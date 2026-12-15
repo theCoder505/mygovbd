@@ -16,11 +16,13 @@ class ServiceGroup extends Model
         'name',
         'slug',
         'sort_order',
+        'is_active',
         'created_by',
     ];
 
     protected $casts = [
         'sort_order' => 'integer',
+        'is_active' => 'boolean',
     ];
 
     public function scopeOrdered($query)

@@ -20,7 +20,6 @@
             <tr>
                 <th style="width: 64px;">Order</th>
                 <th>Service</th>
-                <th>Group</th>
                 <th>Price (TK)</th>
                 <th>Fields</th>
                 <th>Submissions</th>
@@ -88,23 +87,6 @@
                         </div>
                     </td>
                     <td>
-                        <form action="{{ route('admin.services.update-group', $service->id) }}" method="POST" class="mb-0">
-                            @csrf
-                            @method('PATCH')
-                            <select name="service_group_id"
-                                    class="form-control form-control-sm"
-                                    style="min-width: 150px;"
-                                    onchange="this.form.submit()">
-                                <option value="">-- Ungrouped --</option>
-                                @foreach ($serviceGroups ?? [] as $group)
-                                    <option value="{{ $group->id }}" @selected((int) $service->service_group_id === (int) $group->id)>
-                                        {{ $group->name }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </form>
-                    </td>
-                    <td>
                         <span class="badge badge-info px-2 py-1">
                             {{ number_format($service->price, 2) }} TK
                         </span>
@@ -157,7 +139,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="8" class="text-center text-muted py-5">
+                    <td colspan="7" class="text-center text-muted py-5">
                         {{ $emptyMessage ?? 'No dynamic services found.' }}
                     </td>
                 </tr>

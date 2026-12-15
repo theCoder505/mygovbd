@@ -257,6 +257,7 @@
                 $dashboardServiceGroups = \Illuminate\Support\Facades\Schema::hasTable('service_groups')
                     && \Illuminate\Support\Facades\Schema::hasColumn('services', 'service_group_id')
                     ? \App\Models\ServiceGroup::ordered()
+                        ->when(\Illuminate\Support\Facades\Schema::hasColumn('service_groups', 'is_active'), fn ($q) => $q->where('is_active', true))
                         ->with(['services' => fn ($q) => $q->ordered()])
                         ->get()
                         ->filter(fn ($group) => $group->services->isNotEmpty())

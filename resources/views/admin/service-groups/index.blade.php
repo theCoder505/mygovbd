@@ -6,11 +6,31 @@
 @include('services._light-theme')
 <style>
     .group-card-item {
-        transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, background-color 0.15s ease;
     }
     .group-card-item:hover {
         border-color: #4f46e5 !important;
         box-shadow: 0 4px 14px rgba(79, 70, 229, 0.1);
+    }
+    .group-card-item.is-dragging {
+        opacity: 0.45;
+        background-color: #eef2ff !important;
+    }
+    .group-drag-handle {
+        cursor: grab;
+        color: #64748b;
+        padding: 6px 8px;
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .group-drag-handle:hover {
+        background-color: #e2e8f0;
+        color: #0f172a;
+    }
+    .group-drag-handle:active {
+        cursor: grabbing;
     }
     .group-title-link {
         color: #0f172a !important;
@@ -29,7 +49,7 @@
             <div>
                 <h3 class="mb-1 text-dark">Manage Groups</h3>
                 <p class="text-muted mb-0">
-                    Click any group to view and manage all services inside it, or create new groups and services.
+                    Click any group to view and manage all services inside it, hide/unhide groups, or drag to reorder.
                 </p>
             </div>
             <div class="d-flex flex-wrap align-items-center" style="gap: 8px;">
@@ -88,7 +108,7 @@
             </div>
         </div>
 
-        <form method="GET" action="{{ route('admin.service-groups.index') }}" class="row align-items-end mb-4">
+        <form method="GET" action="{{ route('admin.service-groups.index') }}" class="row align-items-end mb-3">
             <div class="col-md-8 mb-2">
                 <label class="form-label text-dark">Search Groups</label>
                 <input type="text" name="search" value="{{ $search }}" class="form-control"
@@ -102,11 +122,33 @@
             </div>
         </form>
 
-        <div class="d-flex flex-column" style="gap: 12px;">
+        @if ($serviceGroups->count() > 1)
+            <div class="d-flex flex-wrap justify-content-between align-items-center p-2 px-3 mb-3 rounded light-surface" style="gap: 10px;">
+                <small class="text-muted" id="groupOrderStatusText">
+                    Drag and drop groups to arrange their order, then click <strong>Save Order</strong>.
+                </small>
+                <form id="saveGroupsOrderForm" action="{{ route('admin.service-groups.save-order') }}" method="POST" class="d-inline">
+                    @csrf
+                    @method('PATCH')
+                    <div id="orderedGroupIdsInputs"></div>
+                    <button type="submit" id="saveGroupsOrderBtn" class="btn btn-sm btn-primary" disabled>
+                        <i class="fa fa-save mr-1"></i> Save Order
+                    </button>
+                </form>
+            </div>
+        @endif
+
+        <div class="d-flex flex-column" id="groupsListContainer" style="gap: 12px;">
             @forelse ($serviceGroups as $group)
-                <div class="p-3 rounded bg-white group-card-item" style="border: 1px solid #cbd5e1;">
+                <div class="p-3 rounded bg-white group-card-item group-drag-row"
+                     data-group-id="{{ $group->id }}"
+                     draggable="true"
+                     style="border: 1px solid #cbd5e1;">
                     <div class="d-flex flex-wrap justify-content-between align-items-center" style="gap: 12px;">
                         <div class="d-flex align-items-center flex-wrap" style="gap: 12px; flex: 1; min-width: 240px;">
+                            <span class="group-drag-handle" title="Drag to reorder">
+                                <i class="fas fa-grip-vertical"></i>
+                            </span>
                             <a href="{{ route('admin.service-groups.show', $group->id) }}"
                                class="d-inline-flex align-items-center justify-content-center rounded text-decoration-none"
                                style="width: 44px; height: 44px; background: #eef2ff; color: #4f46e5; border: 1px solid #c7d2fe;">
@@ -125,6 +167,9 @@
                                     @if ($group->services_count > 0)
                                         <span class="badge badge-success">{{ $group->active_services_count }} Active</span>
                                     @endif
+                                    <span class="badge {{ $group->is_active ? 'badge-info' : 'badge-danger' }}">
+                                        {{ $group->is_active ? 'Visible' : 'Hidden' }}
+                                    </span>
                                     <button type="button"
                                             class="btn btn-xs btn-outline-secondary py-0 px-2 btn-toggle-group-edit"
                                             data-group-id="{{ $group->id }}"
@@ -160,29 +205,19 @@
                         </div>
 
                         <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
-                            @if ($serviceGroups->count() > 1)
-                                <form action="{{ route('admin.service-groups.update-order', $group->id) }}" method="POST" class="d-inline">
-                                    @csrf
-                                    @method('PATCH')
-                                    <input type="hidden" name="direction" value="up">
-                                    <button type="submit" class="btn btn-sm btn-outline-secondary btn-move-group-up" title="Move Up" {{ $loop->first ? 'disabled' : '' }}>
-                                        <i class="fa fa-arrow-up"></i>
-                                    </button>
-                                </form>
-                                <form action="{{ route('admin.service-groups.update-order', $group->id) }}" method="POST" class="d-inline">
-                                    @csrf
-                                    @method('PATCH')
-                                    <input type="hidden" name="direction" value="down">
-                                    <button type="submit" class="btn btn-sm btn-outline-secondary btn-move-group-down" title="Move Down" {{ $loop->last ? 'disabled' : '' }}>
-                                        <i class="fa fa-arrow-down"></i>
-                                    </button>
-                                </form>
-                            @endif
-
                             <a href="{{ route('admin.service-groups.show', $group->id) }}"
                                class="btn btn-sm btn-primary">
                                 <i class="fa fa-list mr-1"></i> Manage Services
                             </a>
+                            <form action="{{ route('admin.service-groups.toggle-status', $group->id) }}" method="POST" class="d-inline">
+                                @csrf
+                                @method('PATCH')
+                                <button type="submit"
+                                        class="btn btn-sm {{ $group->is_active ? 'btn-outline-warning' : 'btn-outline-success' }}">
+                                    <i class="fa {{ $group->is_active ? 'fa-eye-slash' : 'fa-eye' }} mr-1"></i>
+                                    {{ $group->is_active ? 'Hide' : 'Unhide' }}
+                                </button>
+                            </form>
                             <a href="{{ route('admin.services.create', ['group_id' => $group->id, 'return_to' => 'group']) }}"
                                class="btn btn-sm btn-outline-primary">
                                 <i class="fa fa-plus mr-1"></i> Add Service
@@ -323,5 +358,104 @@
             $('#deleteGroupWarning').text('This empty group will be removed.');
         }
     });
+
+    (function () {
+        const container = document.getElementById('groupsListContainer');
+        const saveBtn = document.getElementById('saveGroupsOrderBtn');
+        const saveForm = document.getElementById('saveGroupsOrderForm');
+        const inputsWrap = document.getElementById('orderedGroupIdsInputs');
+        const statusText = document.getElementById('groupOrderStatusText');
+
+        if (!container || !saveBtn || !saveForm || !inputsWrap) {
+            return;
+        }
+
+        function getRows() {
+            return Array.from(container.querySelectorAll('.group-drag-row[data-group-id]'));
+        }
+
+        const initialIds = getRows().map(row => row.dataset.groupId).join(',');
+
+        function syncOrderUi() {
+            const rows = getRows();
+            const currentIds = rows.map(row => row.dataset.groupId).join(',');
+            const hasChanged = currentIds !== initialIds;
+            saveBtn.disabled = !hasChanged;
+
+            if (statusText) {
+                if (hasChanged) {
+                    statusText.innerHTML = '<span class="text-primary font-weight-bold">Order changed. Click Save Order to confirm.</span>';
+                } else {
+                    statusText.innerHTML = 'Drag and drop groups to arrange their order, then click <strong>Save Order</strong>.';
+                }
+            }
+        }
+
+        let draggedRow = null;
+
+        container.addEventListener('dragstart', function (e) {
+            if (e.target.closest('input, button, a, select, textarea')) {
+                e.preventDefault();
+                return;
+            }
+            const row = e.target.closest('.group-drag-row[data-group-id]');
+            if (!row) {
+                return;
+            }
+            draggedRow = row;
+            row.classList.add('is-dragging');
+            if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', row.dataset.groupId || '');
+            }
+        });
+
+        container.addEventListener('dragover', function (e) {
+            e.preventDefault();
+            if (!draggedRow) {
+                return;
+            }
+            const targetRow = e.target.closest('.group-drag-row[data-group-id]');
+            if (!targetRow || targetRow === draggedRow) {
+                return;
+            }
+
+            const rect = targetRow.getBoundingClientRect();
+            const insertAfter = (e.clientY - rect.top) > (rect.height / 2);
+            if (insertAfter) {
+                container.insertBefore(draggedRow, targetRow.nextElementSibling);
+            } else {
+                container.insertBefore(draggedRow, targetRow);
+            }
+        });
+
+        container.addEventListener('drop', function (e) {
+            e.preventDefault();
+            if (draggedRow) {
+                syncOrderUi();
+            }
+        });
+
+        container.addEventListener('dragend', function () {
+            if (draggedRow) {
+                draggedRow.classList.remove('is-dragging');
+                draggedRow = null;
+                syncOrderUi();
+            }
+        });
+
+        saveForm.addEventListener('submit', function () {
+            inputsWrap.innerHTML = '';
+            getRows().forEach(row => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'ordered_ids[]';
+                input.value = row.dataset.groupId;
+                inputsWrap.appendChild(input);
+            });
+        });
+
+        syncOrderUi();
+    })();
 </script>
 @endsection

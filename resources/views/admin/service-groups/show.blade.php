@@ -22,6 +22,9 @@
                         <h3 class="mb-0 text-dark">
                             <i class="fas fa-folder-open text-primary mr-2"></i>{{ $serviceGroup->name }}
                         </h3>
+                        <span class="badge {{ $serviceGroup->is_active ? 'badge-info' : 'badge-danger' }}">
+                            {{ $serviceGroup->is_active ? 'Visible' : 'Hidden' }}
+                        </span>
                         <button type="button"
                                 class="btn btn-sm btn-outline-secondary"
                                 id="btnToggleGroupShowEdit"
@@ -60,6 +63,17 @@
             </div>
 
             <div class="d-flex flex-wrap align-items-center" style="gap: 8px;">
+                @if ($serviceGroup)
+                    <form action="{{ route('admin.service-groups.toggle-status', $serviceGroup->id) }}" method="POST" class="d-inline">
+                        @csrf
+                        @method('PATCH')
+                        <button type="submit"
+                                class="btn btn-sm {{ $serviceGroup->is_active ? 'btn-outline-warning' : 'btn-outline-success' }}">
+                            <i class="fa {{ $serviceGroup->is_active ? 'fa-eye-slash' : 'fa-eye' }} mr-1"></i>
+                            {{ $serviceGroup->is_active ? 'Hide Group' : 'Unhide Group' }}
+                        </button>
+                    </form>
+                @endif
                 <a href="{{ route('admin.service-groups.index') }}" class="btn btn-outline-secondary btn-sm">
                     <i class="fa fa-folder-open mr-1"></i> All Groups
                 </a>

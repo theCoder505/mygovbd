@@ -69,24 +69,12 @@
         </div>
 
         <form method="GET" action="{{ route('admin.services.index') }}" class="row align-items-end mb-3">
-            <div class="col-md-4 mb-2">
+            <div class="col-md-6 mb-2">
                 <label class="form-label text-dark">Search</label>
                 <input type="text" name="search" value="{{ $search }}" class="form-control"
                        placeholder="Search by service name or tagline...">
             </div>
             <div class="col-md-3 mb-2">
-                <label class="form-label text-dark">Group</label>
-                <select name="group_id" class="form-control">
-                    <option value="">All Groups</option>
-                    <option value="ungrouped" @selected((string) ($groupId ?? '') === 'ungrouped')>Ungrouped</option>
-                    @foreach ($serviceGroups ?? [] as $group)
-                        <option value="{{ $group->id }}" @selected((string) ($groupId ?? '') === (string) $group->id)>
-                            {{ $group->name }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="col-md-2 mb-2">
                 <label class="form-label text-dark">Status</label>
                 <select name="status" class="form-control">
                     <option value="">All Status</option>
@@ -96,7 +84,7 @@
             </div>
             <div class="col-md-3 mb-2 d-flex" style="gap: 8px;">
                 <button type="submit" class="btn btn-primary flex-fill">Filter</button>
-                @if ($search !== '' || $status || ($groupId ?? '') !== '')
+                @if ($search !== '' || $status)
                     <a href="{{ route('admin.services.index') }}" class="btn btn-outline-secondary">Reset</a>
                 @endif
             </div>

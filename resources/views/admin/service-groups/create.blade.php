@@ -48,6 +48,24 @@
                         @enderror
                     </div>
 
+                    <div class="mb-4">
+                        <label class="form-label text-dark d-block">Group Visibility</label>
+                        <div class="p-2 px-3 rounded light-surface d-flex align-items-center">
+                            <div class="form-check mb-0">
+                                <input type="hidden" name="is_active" value="0">
+                                <input class="form-check-input"
+                                       type="checkbox"
+                                       name="is_active"
+                                       value="1"
+                                       id="groupIsActive"
+                                       {{ old('is_active', true) ? 'checked' : '' }}>
+                                <label class="form-check-label text-dark" for="groupIsActive">
+                                    Visible to Users (Uncheck to hide this group from users)
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
                     @if ($services->count() > 0)
                         <div class="mb-4">
                             <label class="form-label text-dark">Assign Existing Services (Optional)</label>

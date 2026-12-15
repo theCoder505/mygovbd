@@ -7,7 +7,7 @@ use App\Models\Service;
 use App\Models\ServiceGroup;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Schema;
 
 class ServiceGroupController extends Controller
 {
@@ -62,6 +62,7 @@ class ServiceGroupController extends Controller
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'is_active' => ['nullable', 'boolean'],
             'service_ids' => ['nullable', 'array'],
             'service_ids.*' => ['integer', 'exists:services,id'],
             'redirect_to' => ['nullable', 'string'],
@@ -78,14 +79,20 @@ class ServiceGroupController extends Controller
         }
 
         $serviceIds = array_values(array_unique(array_map('intval', $data['service_ids'] ?? [])));
+        $isActive = $request->has('is_active') ? $request->boolean('is_active') : true;
 
-        $group = DB::transaction(function () use ($name, $serviceIds) {
-            $group = ServiceGroup::create([
+        $group = DB::transaction(function () use ($name, $serviceIds, $isActive) {
+            $attributes = [
                 'name' => $name,
                 'slug' => ServiceGroup::generateUniqueSlug($name),
                 'sort_order' => ((int) ServiceGroup::max('sort_order')) + 1,
                 'created_by' => auth()->id(),
-            ]);
+            ];
+            if (Schema::hasColumn('service_groups', 'is_active')) {
+                $attributes['is_active'] = $isActive;
+            }
+
+            $group = ServiceGroup::create($attributes);
 
             if ($serviceIds !== []) {
                 Service::whereIn('id', $serviceIds)->update(['service_group_id' => $group->id]);
@@ -145,42 +152,57 @@ class ServiceGroupController extends Controller
         return back()->with('success', "Service group renamed to \"{$serviceGroup->name}\".");
     }
 
-    public function updateOrder(Request $request, ServiceGroup $serviceGroup)
+    public function toggleStatus(ServiceGroup $serviceGroup)
     {
         $this->ensureAdmin();
 
-        $request->validate([
-            'direction' => ['required', Rule::in(['up', 'down'])],
+        $serviceGroup->update(['is_active' => ! $serviceGroup->is_active]);
+        $msg = $serviceGroup->is_active
+            ? "Service group \"{$serviceGroup->name}\" is now visible to users."
+            : "Service group \"{$serviceGroup->name}\" is now hidden from users.";
+
+        return back()->with('success', $msg);
+    }
+
+    public function saveOrder(Request $request)
+    {
+        $this->ensureAdmin();
+
+        $data = $request->validate([
+            'ordered_ids' => ['required', 'array', 'min:1'],
+            'ordered_ids.*' => ['required', 'integer', 'exists:service_groups,id'],
         ]);
 
-        DB::transaction(function () use ($request, $serviceGroup) {
-            $ordered = ServiceGroup::ordered()->lockForUpdate()->get()->values();
-            foreach ($ordered as $idx => $item) {
-                $expectedOrder = $idx + 1;
-                if ((int) $item->sort_order !== $expectedOrder) {
-                    $item->update(['sort_order' => $expectedOrder]);
+        $orderedIds = array_values(array_unique(array_map('intval', $data['ordered_ids'])));
+
+        DB::transaction(function () use ($orderedIds) {
+            $allGroups = ServiceGroup::ordered()->lockForUpdate()->get()->values();
+
+            $slotById = [];
+            foreach ($allGroups as $index => $item) {
+                $slot = $index + 1;
+                if ((int) $item->sort_order !== $slot) {
+                    $item->update(['sort_order' => $slot]);
+                }
+                $slotById[(int) $item->id] = $slot;
+            }
+
+            $targetSlots = [];
+            foreach ($orderedIds as $id) {
+                if (isset($slotById[$id])) {
+                    $targetSlots[] = $slotById[$id];
                 }
             }
+            sort($targetSlots);
 
-            $currentIdx = $ordered->search(fn ($item) => (int) $item->id === (int) $serviceGroup->id);
-            if ($currentIdx === false) {
-                return;
+            foreach ($orderedIds as $position => $id) {
+                if (isset($targetSlots[$position])) {
+                    ServiceGroup::where('id', $id)->update(['sort_order' => $targetSlots[$position]]);
+                }
             }
-
-            $targetIdx = $request->input('direction') === 'up' ? $currentIdx - 1 : $currentIdx + 1;
-            if (! isset($ordered[$targetIdx])) {
-                return;
-            }
-
-            $currentItem = $ordered[$currentIdx];
-            $targetItem = $ordered[$targetIdx];
-
-            $currentOrder = (int) $currentItem->sort_order;
-            $currentItem->update(['sort_order' => (int) $targetItem->sort_order]);
-            $targetItem->update(['sort_order' => $currentOrder]);
         });
 
-        return back()->with('success', "Order updated for group \"{$serviceGroup->name}\".");
+        return back()->with('success', 'Group order saved successfully.');
     }
 
     public function destroy(ServiceGroup $serviceGroup)
