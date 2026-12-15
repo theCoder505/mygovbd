@@ -16,6 +16,8 @@ class Service extends Model
 {
     use HasFactory;
 
+    public const DEFAULT_ICON_CLASS = 'fa fa-layer-group';
+
     public static function deleteNotificationsFor(string $dataKey, int $targetId): void
     {
         if (! Schema::hasTable('notifications')) {
@@ -44,6 +46,7 @@ class Service extends Model
         'description',
         'notification',
         'icon_path',
+        'icon_class',
         'price',
         'is_active',
         'sort_order',
@@ -56,6 +59,11 @@ class Service extends Model
         'is_active' => 'boolean',
         'sort_order' => 'integer',
     ];
+
+    public function resolvedIconClass(): string
+    {
+        return normalize_fa_icon_class($this->icon_class, self::DEFAULT_ICON_CLASS);
+    }
 
     public function group(): BelongsTo
     {

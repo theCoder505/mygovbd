@@ -120,41 +120,14 @@
     </div>
 
     <div class="col-md-5 mb-3">
-        <label class="form-label text-dark">Service Icon (Image, max 5MB)</label>
-        <input type="file"
-               name="icon"
-               id="serviceIconInput"
-               class="form-control @error('icon') is-invalid @enderror"
-               accept="image/jpeg,image/png,image/gif,image/webp">
-        <small class="text-muted d-block mt-1">Shown in sidebar alongside service name &amp; tagline (JPG, PNG, GIF, WEBP, max 5MB).</small>
-        <div id="serviceIconError" class="text-danger small mt-1" style="display:none;"></div>
-        @error('icon')
-            <div class="invalid-feedback d-block">{{ $message }}</div>
-        @enderror
-
-        <div id="serviceIconPreviewWrap" class="mt-2 d-flex align-items-center" style="{{ ($isEdit && $service->icon_path) ? '' : 'display:none !important;' }} gap: 12px;">
-            <img id="serviceIconPreview"
-                 src="{{ ($isEdit && $service->icon_path) ? service_media_url($service->icon_path) : '' }}"
-                 alt="Icon Preview"
-                 style="width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1;">
-            <div>
-                <div id="serviceIconMeta" class="small text-dark">
-                    {{ ($isEdit && $service->icon_path) ? 'Current Icon' : '' }}
-                </div>
-                <button type="button" id="clearServiceIconBtn" class="btn btn-xs btn-outline-danger btn-sm mt-1">
-                    Remove Selected
-                </button>
-            </div>
-        </div>
-        @if ($isEdit && $service->icon_path)
-            <div class="form-check mt-2">
-                <input class="form-check-input" type="checkbox" name="remove_icon" value="1" id="removeIconCheck"
-                       {{ old('remove_icon') ? 'checked' : '' }}>
-                <label class="form-check-label text-danger small" for="removeIconCheck">
-                    Remove existing icon
-                </label>
-            </div>
-        @endif
+        @include('admin.partials._icon-picker-field', [
+            'pickerId' => 'serviceIconPicker',
+            'label' => 'Service Icon (Font Awesome or Image, max 5MB)',
+            'iconClass' => $service->icon_class ?? \App\Models\Service::DEFAULT_ICON_CLASS,
+            'defaultIconClass' => \App\Models\Service::DEFAULT_ICON_CLASS,
+            'iconPath' => ($isEdit && $service->icon_path) ? $service->icon_path : null,
+            'hint' => 'Click Select Icon to choose from Font Awesome icons, or upload a custom image (JPG, PNG, GIF, WEBP, max 5MB).',
+        ])
     </div>
 
     <div class="col-md-3 mb-3">
@@ -229,8 +202,8 @@
 </div>
 
 <div class="mt-4 d-flex justify-content-between align-items-center">
-    <a href="{{ route('admin.services.index') }}" class="btn btn-outline-secondary">
-        <i class="fa fa-arrow-left mr-1"></i> Back to Services
+    <a href="{{ route('admin.service-groups.index') }}" class="btn btn-outline-secondary">
+        <i class="fa fa-folder-open mr-1"></i> Manage Groups
     </a>
     <div>
         <button type="button" class="btn btn-outline-success mr-2" id="addFieldBottomBtn">
@@ -241,6 +214,8 @@
         </button>
     </div>
 </div>
+
+@include('admin.partials._icon-picker-modal')
 
 @section('javascript')
 @parent
@@ -531,56 +506,6 @@
 
     document.getElementById('addFieldBtn').addEventListener('click', addEmptyField);
     document.getElementById('addFieldBottomBtn').addEventListener('click', addEmptyField);
-
-    // Service Icon live preview + 5MB client-side validation
-    const iconInput = document.getElementById('serviceIconInput');
-    const previewWrap = document.getElementById('serviceIconPreviewWrap');
-    const previewImg = document.getElementById('serviceIconPreview');
-    const iconMeta = document.getElementById('serviceIconMeta');
-    const iconError = document.getElementById('serviceIconError');
-    const clearIconBtn = document.getElementById('clearServiceIconBtn');
-
-    if (iconInput) {
-        iconInput.addEventListener('change', function () {
-            iconError.style.display = 'none';
-            iconError.textContent = '';
-
-            const file = this.files && this.files[0];
-            if (!file) {
-                return;
-            }
-
-            if (file.size > 5 * 1024 * 1024) {
-                iconError.textContent = 'Service icon must not exceed 5MB.';
-                iconError.style.display = 'block';
-                this.value = '';
-                return;
-            }
-
-            if (!file.type.startsWith('image/')) {
-                iconError.textContent = 'Please select a valid image file (JPG, PNG, GIF, WEBP).';
-                iconError.style.display = 'block';
-                this.value = '';
-                return;
-            }
-
-            const reader = new FileReader();
-            reader.onload = function (e) {
-                previewImg.src = e.target.result;
-                iconMeta.textContent = file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)';
-                previewWrap.style.removeProperty('display');
-            };
-            reader.readAsDataURL(file);
-        });
-    }
-
-    if (clearIconBtn) {
-        clearIconBtn.addEventListener('click', function () {
-            if (iconInput) iconInput.value = '';
-            previewImg.src = '';
-            previewWrap.setAttribute('style', 'display:none !important; gap: 12px;');
-        });
-    }
 })();
 </script>
 @endsection

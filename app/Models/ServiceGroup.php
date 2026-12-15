@@ -12,9 +12,13 @@ class ServiceGroup extends Model
 {
     use HasFactory;
 
+    public const DEFAULT_ICON_CLASS = 'fas fa-folder';
+
     protected $fillable = [
         'name',
         'slug',
+        'icon_class',
+        'icon_path',
         'sort_order',
         'is_active',
         'created_by',
@@ -24,6 +28,16 @@ class ServiceGroup extends Model
         'sort_order' => 'integer',
         'is_active' => 'boolean',
     ];
+
+    public function resolvedIconClass(): string
+    {
+        return normalize_fa_icon_class($this->icon_class, self::DEFAULT_ICON_CLASS);
+    }
+
+    public function sidebarIconClass(): string
+    {
+        return fa_sidebar_icon_class($this->resolvedIconClass());
+    }
 
     public function scopeOrdered($query)
     {

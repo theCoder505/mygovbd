@@ -5,7 +5,7 @@
 
 @if (auth()->user()->role == 1)
     <li class="nav-item">
-        <a class="nav-link {{ request()->routeIs('admin.service-groups.index', 'admin.services.index') ? 'active' : '' }}"
+        <a class="nav-link {{ request()->routeIs('admin.service-groups.index') ? 'active' : '' }}"
             href="{{ route('admin.service-groups.index') }}">
             <i class="fas fa-fw fa-folder-open"></i>Manage Groups
         </a>
@@ -55,7 +55,13 @@
             <a class="nav-link {{ $isGroupActive ? 'active' : '' }}" href="#"
                 data-toggle="collapse" aria-expanded="{{ $isGroupActive ? 'true' : 'false' }}"
                 data-target="#{{ $groupCollapseId }}" aria-controls="{{ $groupCollapseId }}">
-                <i class="fas fa-fw fa-folder"></i> {{ $sidebarGroup->name }}
+                @if ($sidebarGroup->icon_path)
+                    <img src="{{ service_media_url($sidebarGroup->icon_path) }}"
+                        alt="{{ $sidebarGroup->name }}"
+                        style="width: 18px; height: 18px; object-fit: cover; border-radius: 4px; margin-right: 8px; vertical-align: middle;"> {{ $sidebarGroup->name }}
+                @else
+                    <i class="{{ $sidebarGroup->sidebarIconClass() }}"></i> {{ $sidebarGroup->name }}
+                @endif
                 @if ($isAdminSidebar && !$sidebarGroup->is_active)
                     <span class="badge badge-danger ml-2" style="position: static; right: auto; font-size: 10px; padding: 2px 5px;">Hidden</span>
                 @endif

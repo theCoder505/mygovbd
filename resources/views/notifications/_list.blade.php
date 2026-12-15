@@ -23,8 +23,8 @@
                     </form>
                 @endif
                 @if ($isAdminView)
-                    <a href="{{ route('admin.services.index') }}" class="btn btn-outline-secondary btn-sm">
-                        <i class="fa fa-list mr-1"></i> Manage Services
+                    <a href="{{ route('admin.service-groups.index') }}" class="btn btn-outline-secondary btn-sm">
+                        <i class="fa fa-folder-open mr-1"></i> Manage Groups
                     </a>
                 @else
                     <a href="{{ url('/') }}" class="btn btn-outline-secondary btn-sm">
@@ -153,7 +153,7 @@
                                 @if ($iconPath)
                                     <img src="{{ service_media_url($iconPath) }}" alt="{{ $serviceName }}">
                                 @else
-                                    <i class="fa fa-layer-group"></i>
+                                    <i class="{{ $data['service_icon_class'] ?? 'fa fa-layer-group' }}"></i>
                                 @endif
                             </div>
                             <div class="text-truncate small {{ $isUnread ? 'font-weight-bold text-dark' : 'font-weight-normal text-dark' }}">

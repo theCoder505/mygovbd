@@ -24,53 +24,6 @@ class ServiceController extends Controller
         abort_unless(auth()->check() && (int) auth()->user()->role === 1, 403, 'Unauthorized');
     }
 
-    public function index(Request $request)
-    {
-        $this->ensureAdmin();
-
-        $search = trim((string) $request->input('search'));
-        $status = $request->input('status');
-        $groupId = $request->input('group_id');
-
-        $services = Service::with('group')
-            ->withCount([
-                'fields',
-                'submissions',
-                'submissions as pending_submissions_count' => fn ($q) => $q->where('status', 'Pending'),
-            ])
-            ->when($search !== '', function ($q) use ($search) {
-                $q->where(function ($sub) use ($search) {
-                    $sub->where('name', 'like', "%{$search}%")
-                        ->orWhere('tagline', 'like', "%{$search}%");
-                });
-            })
-            ->when($status === 'active', fn ($q) => $q->where('is_active', true))
-            ->when($status === 'disabled', fn ($q) => $q->where('is_active', false))
-            ->when($groupId === 'ungrouped', fn ($q) => $q->whereNull('service_group_id'))
-            ->when($groupId !== null && $groupId !== '' && $groupId !== 'ungrouped' && is_numeric($groupId), function ($q) use ($groupId) {
-                $q->where('service_group_id', (int) $groupId);
-            })
-            ->ordered()
-            ->get();
-
-        $serviceGroups = Schema::hasTable('service_groups')
-            ? ServiceGroup::withCount('services')->ordered()->get()
-            : collect();
-
-        $totalServices = Service::count();
-        $activeServices = Service::where('is_active', true)->count();
-
-        return view('admin.services.index', compact(
-            'services',
-            'serviceGroups',
-            'search',
-            'status',
-            'groupId',
-            'totalServices',
-            'activeServices'
-        ));
-    }
-
     public function create()
     {
         $this->ensureAdmin();
@@ -97,7 +50,7 @@ class ServiceController extends Controller
             $service = DB::transaction(function () use ($validated, $uploadedIconPath) {
                 $serviceGroupId = $this->resolveServiceGroupId($validated);
 
-                $service = Service::create([
+                $attributes = [
                     'service_group_id' => $serviceGroupId,
                     'name' => $validated['name'],
                     'slug' => Service::generateUniqueSlug($validated['name']),
@@ -109,24 +62,27 @@ class ServiceController extends Controller
                     'is_active' => $validated['is_active'],
                     'sort_order' => ((int) Service::max('sort_order')) + 1,
                     'created_by' => auth()->id(),
-                ]);
+                ];
+
+                if (Schema::hasColumn('services', 'icon_class')) {
+                    $attributes['icon_class'] = normalize_fa_icon_class(
+                        $validated['icon_class'] ?? null,
+                        Service::DEFAULT_ICON_CLASS
+                    );
+                }
+
+                $service = Service::create($attributes);
 
                 $this->syncFields($service, $validated['fields']);
 
                 return $service;
             });
 
-            if ($request->input('return_to') === 'group') {
-                $targetRoute = $service->service_group_id
-                    ? route('admin.service-groups.show', $service->service_group_id)
-                    : route('admin.service-groups.ungrouped');
+            $targetRoute = $service->service_group_id
+                ? route('admin.service-groups.show', $service->service_group_id)
+                : route('admin.service-groups.ungrouped');
 
-                return redirect($targetRoute)
-                    ->with('success', "Service \"{$service->name}\" created successfully.");
-            }
-
-            return redirect()
-                ->route('admin.services.index')
+            return redirect($targetRoute)
                 ->with('success', "Service \"{$service->name}\" created successfully.");
         } catch (\Throwable $e) {
             if ($uploadedIconPath && Storage::disk('public')->exists($uploadedIconPath)) {
@@ -176,7 +132,7 @@ class ServiceController extends Controller
 
                 $serviceGroupId = $this->resolveServiceGroupId($validated);
 
-                $service->update([
+                $updateAttributes = [
                     'service_group_id' => $serviceGroupId,
                     'name' => $validated['name'],
                     'slug' => Service::generateUniqueSlug($validated['name'], $service->id),
@@ -186,7 +142,16 @@ class ServiceController extends Controller
                     'icon_path' => $iconPath,
                     'price' => $validated['price'],
                     'is_active' => $validated['is_active'],
-                ]);
+                ];
+
+                if (Schema::hasColumn('services', 'icon_class')) {
+                    $updateAttributes['icon_class'] = normalize_fa_icon_class(
+                        $validated['icon_class'] ?? $service->icon_class,
+                        Service::DEFAULT_ICON_CLASS
+                    );
+                }
+
+                $service->update($updateAttributes);
 
                 $this->syncFields($service, $validated['fields']);
             });
@@ -195,17 +160,13 @@ class ServiceController extends Controller
                 Storage::disk('public')->delete($oldIconToDelete);
             }
 
+            $editParams = [$service->id];
             if ($request->input('return_to') === 'group') {
-                $targetRoute = $service->service_group_id
-                    ? route('admin.service-groups.show', $service->service_group_id)
-                    : route('admin.service-groups.ungrouped');
-
-                return redirect($targetRoute)
-                    ->with('success', "Service \"{$service->name}\" updated successfully.");
+                $editParams['return_to'] = 'group';
             }
 
             return redirect()
-                ->route('admin.services.index')
+                ->route('admin.services.edit', $editParams)
                 ->with('success', "Service \"{$service->name}\" updated successfully.");
         } catch (\Throwable $e) {
             if ($newIconPath && Storage::disk('public')->exists($newIconPath)) {
@@ -398,17 +359,11 @@ class ServiceController extends Controller
             Storage::disk('public')->delete($iconPath);
         }
 
-        if ($request->input('return_to') === 'group') {
-            $targetRoute = $groupId
-                ? route('admin.service-groups.show', $groupId)
-                : route('admin.service-groups.ungrouped');
+        $targetRoute = $groupId
+            ? route('admin.service-groups.show', $groupId)
+            : route('admin.service-groups.ungrouped');
 
-            return redirect($targetRoute)
-                ->with('success', "Service \"{$serviceName}\" has been deleted.");
-        }
-
-        return redirect()
-            ->route('admin.services.index')
+        return redirect($targetRoute)
             ->with('success', "Service \"{$serviceName}\" has been deleted.");
     }
 
@@ -683,6 +638,8 @@ class ServiceController extends Controller
             'price' => ['required', 'numeric', 'min:0', 'max:9999999.99'],
             'is_active' => ['nullable', 'boolean'],
             'icon' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:5120'],
+            'icon_class' => ['nullable', 'string', 'max:100', 'regex:/^(fa|fas|far|fab)\s+fa-[a-z0-9-]+$/i'],
+            'remove_icon' => ['nullable', 'boolean'],
             'fields' => ['required', 'array', 'min:1'],
             'fields.*.id' => ['nullable', 'integer'],
             'fields.*.label' => ['required', 'string', 'max:255'],
@@ -697,6 +654,7 @@ class ServiceController extends Controller
 
         $messages = [
             'icon.max' => 'Service icon must not exceed 5MB.',
+            'icon_class.regex' => 'Please select a valid Font Awesome icon.',
             'fields.required' => 'Please add at least one form field.',
             'fields.min' => 'Please add at least one form field.',
             'fields.*.label.required' => 'Every form field must have a label.',
@@ -758,12 +716,16 @@ class ServiceController extends Controller
                 return (int) $existing->id;
             }
 
-            $created = ServiceGroup::create([
+            $groupAttrs = [
                 'name' => $newGroupName,
                 'slug' => ServiceGroup::generateUniqueSlug($newGroupName),
                 'sort_order' => ((int) ServiceGroup::max('sort_order')) + 1,
                 'created_by' => auth()->id(),
-            ]);
+            ];
+            if (Schema::hasColumn('service_groups', 'icon_class')) {
+                $groupAttrs['icon_class'] = ServiceGroup::DEFAULT_ICON_CLASS;
+            }
+            $created = ServiceGroup::create($groupAttrs);
 
             return (int) $created->id;
         }

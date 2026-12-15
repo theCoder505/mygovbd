@@ -33,6 +33,7 @@ class ServiceSubmittedNotification extends Notification
             'service_name' => $serviceName,
             'service_slug' => $service?->slug,
             'service_icon_path' => $service?->icon_path,
+            'service_icon_class' => $service?->resolvedIconClass(),
             'submission_id' => $this->submission->id,
             'user_id' => $this->submission->user_id,
             'applicant_name' => $applicantName,

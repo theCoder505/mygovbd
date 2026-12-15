@@ -130,6 +130,35 @@ if (!function_exists('service_media_url')) {
     }
 }
 
+if (!function_exists('normalize_fa_icon_class')) {
+    function normalize_fa_icon_class(?string $value, string $default): string
+    {
+        $trimmed = trim(preg_replace('/\s+/', ' ', (string) $value));
+
+        if ($trimmed !== '' && preg_match('/^(fa|fas|far|fab)\s+fa-[a-z0-9-]+$/i', $trimmed)) {
+            return strtolower($trimmed);
+        }
+
+        return $default;
+    }
+}
+
+if (!function_exists('fa_sidebar_icon_class')) {
+    function fa_sidebar_icon_class(string $iconClass): string
+    {
+        $parts = preg_split('/\s+/', trim($iconClass));
+        if (!$parts || count($parts) < 2) {
+            return $iconClass;
+        }
+
+        if (in_array('fa-fw', $parts, true)) {
+            return implode(' ', $parts);
+        }
+
+        return $parts[0] . ' fa-fw ' . implode(' ', array_slice($parts, 1));
+    }
+}
+
 
 
 

@@ -18,7 +18,7 @@
                 @else
                     <span class="d-inline-flex align-items-center justify-content-center rounded"
                           style="width: 48px; height: 48px; background: #eef2ff; color: #4f46e5; border: 1px solid #c7d2fe; font-size: 20px;">
-                        <i class="fa fa-layer-group"></i>
+                        <i class="{{ $service->resolvedIconClass() }}"></i>
                     </span>
                 @endif
                 <div>

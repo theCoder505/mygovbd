@@ -30,7 +30,7 @@
                     </div>
                 @endif
 
-                <form action="{{ route('admin.service-groups.store') }}" method="POST">
+                <form action="{{ route('admin.service-groups.store') }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     <input type="hidden" name="redirect_to" value="index">
 
@@ -46,6 +46,17 @@
                         @error('name')
                             <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror
+                    </div>
+
+                    <div class="mb-4">
+                        @include('admin.partials._icon-picker-field', [
+                            'pickerId' => 'createGroupIconPicker',
+                            'label' => 'Group Icon (Font Awesome or Image, max 5MB)',
+                            'iconClass' => \App\Models\ServiceGroup::DEFAULT_ICON_CLASS,
+                            'defaultIconClass' => \App\Models\ServiceGroup::DEFAULT_ICON_CLASS,
+                            'iconPath' => null,
+                            'hint' => 'Default icon is kept automatically unless you select another Font Awesome icon or upload an image.',
+                        ])
                     </div>
 
                     <div class="mb-4">
@@ -107,4 +118,5 @@
         </div>
     </div>
 </div>
+@include('admin.partials._icon-picker-modal')
 @endsection

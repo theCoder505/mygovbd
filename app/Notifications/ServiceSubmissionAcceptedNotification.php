@@ -40,6 +40,7 @@ class ServiceSubmissionAcceptedNotification extends Notification
             'service_name' => $serviceName,
             'service_slug' => $service?->slug,
             'service_icon_path' => $service?->icon_path,
+            'service_icon_class' => $service?->resolvedIconClass(),
             'submission_id' => $this->submission->id,
             'status' => $status,
             'message' => $message,

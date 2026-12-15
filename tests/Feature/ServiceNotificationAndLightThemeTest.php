@@ -49,7 +49,7 @@ class ServiceNotificationAndLightThemeTest extends TestCase
                 ['label' => 'Applicant Name', 'type' => 'text', 'is_required' => 1],
                 ['label' => 'NID Number', 'type' => 'number', 'is_required' => 1],
             ],
-        ])->assertRedirect(route('admin.services.index'));
+        ])->assertRedirect(route('admin.service-groups.ungrouped'));
 
         return Service::where('name', 'Smart NID Service')->firstOrFail();
     }
@@ -265,7 +265,7 @@ class ServiceNotificationAndLightThemeTest extends TestCase
 
         $this->actingAs($admin)
             ->delete(route('admin.services.destroy', $service->id))
-            ->assertRedirect(route('admin.services.index'));
+            ->assertRedirect(route('admin.service-groups.ungrouped'));
 
         $this->assertDatabaseMissing('services', ['id' => $service->id]);
         $this->assertDatabaseHas('service_submissions', ['id' => $secondSub->id, 'service_id' => null]);
@@ -290,7 +290,8 @@ class ServiceNotificationAndLightThemeTest extends TestCase
         $submission = ServiceSubmission::where('service_id', $service->id)->firstOrFail();
 
         $adminPages = [
-            route('admin.services.index'),
+            route('admin.service-groups.index'),
+            route('admin.service-groups.ungrouped'),
             route('admin.services.create'),
             route('admin.services.edit', $service->id),
             route('admin.services.submissions', $service->id),
@@ -323,7 +324,7 @@ class ServiceNotificationAndLightThemeTest extends TestCase
 
         // Submissions buttons use black outline/hover style on services pages
         $this->actingAs($admin)
-            ->get(route('admin.services.index'))
+            ->get(route('admin.service-groups.ungrouped'))
             ->assertOk()
             ->assertSee('btn-submissions-dark');
         $this->actingAs($admin)
@@ -648,7 +649,7 @@ class ServiceNotificationAndLightThemeTest extends TestCase
                 ['label' => 'Category', 'type' => 'select', 'is_required' => 0, 'options' => ['Alpha', 'Beta']],
                 ['label' => 'Attachment', 'type' => 'file', 'is_required' => 1, 'allowed_file_types' => ['pdf', 'word']],
             ],
-        ])->assertRedirect(route('admin.services.index'));
+        ])->assertRedirect(route('admin.service-groups.ungrouped'));
 
         $service = Service::where('name', 'Edit Check Service')->with('fields')->firstOrFail();
 
@@ -711,7 +712,7 @@ class ServiceNotificationAndLightThemeTest extends TestCase
                 ['id' => $service->fields[0]->id, 'label' => 'Category', 'type' => 'text', 'is_required' => 1],
                 ['id' => $service->fields[1]->id, 'label' => 'Full Name', 'type' => 'select', 'is_required' => 1, 'options' => ['Alpha', 'Beta']],
             ],
-        ])->assertRedirect(route('admin.services.index'));
+        ])->assertRedirect(route('admin.services.edit', $service->id));
 
         $service->refresh();
         $this->assertEquals('Category', $service->fields[0]->label);
@@ -744,7 +745,7 @@ class ServiceNotificationAndLightThemeTest extends TestCase
 
         // Admin sidebar shows services linking to admin.services.submissions in ASC order
         $adminIndex = $this->actingAs($admin)
-            ->get(route('admin.services.index'))
+            ->get(route('admin.service-groups.ungrouped'))
             ->assertOk()
             ->assertSee(route('admin.services.submissions', $alpha->id))
             ->assertSee(route('admin.services.submissions', $beta->id))
@@ -792,7 +793,7 @@ class ServiceNotificationAndLightThemeTest extends TestCase
         }
 
         $allServicesHtml = $this->actingAs($admin)
-            ->get(route('admin.services.index'))
+            ->get(route('admin.service-groups.ungrouped'))
             ->assertOk()
             ->assertSee('Extra Service 12')
             ->assertDontSee('class="pagination"', false)
@@ -817,7 +818,7 @@ class ServiceNotificationAndLightThemeTest extends TestCase
             ->assertRedirect();
 
         $reorderedHtml = $this->actingAs($admin)
-            ->get(route('admin.services.index'))
+            ->get(route('admin.service-groups.ungrouped'))
             ->assertOk()
             ->getContent();
 
@@ -825,13 +826,12 @@ class ServiceNotificationAndLightThemeTest extends TestCase
         $this->assertTrue(strpos($reorderedTable, 'Beta Service') < strpos($reorderedTable, 'Alpha Service'));
         $this->assertTrue(strpos($reorderedHtml, 'Beta Tag') < strpos($reorderedHtml, 'Alpha Tag Updated'));
 
-        // User sidebar & user dashboard Available Services reflect the exact same saved order
+        // User sidebar reflects the exact same saved order
         $userDashboardHtml = $this->actingAs($user)
             ->get('/')
             ->assertOk()
             ->getContent();
         $this->assertTrue(strpos($userDashboardHtml, 'Beta Tag') < strpos($userDashboardHtml, 'Alpha Tag Updated'));
-        $this->assertTrue(strpos($userDashboardHtml, 'Beta Service') < strpos($userDashboardHtml, 'Alpha Service'));
     }
 
     public function test_cancelling_result_or_deleting_service_refunds_original_ordered_price_not_current_price()
@@ -913,7 +913,7 @@ class ServiceNotificationAndLightThemeTest extends TestCase
 
         $this->actingAs($admin)
             ->delete(route('admin.services.destroy', $service->id))
-            ->assertRedirect(route('admin.services.index'));
+            ->assertRedirect(route('admin.service-groups.ungrouped'));
 
         $this->assertDatabaseMissing('services', ['id' => $service->id]);
         $this->assertDatabaseHas('service_submissions', ['id' => $sub1->id, 'service_id' => null]);

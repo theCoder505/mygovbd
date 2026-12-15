@@ -264,7 +264,7 @@ class UserServiceController extends Controller
             abort(404);
         }
 
-        $isServiceAsset = str_starts_with($cleanPath, 'services/');
+        $isServiceAsset = str_starts_with($cleanPath, 'services/') || str_starts_with($cleanPath, 'service-groups/');
         $isSubmissionAsset = str_starts_with($cleanPath, 'service-submissions/') || str_starts_with($cleanPath, 'service-results/');
 
         if (! $isServiceAsset && ! $isSubmissionAsset) {

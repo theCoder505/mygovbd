@@ -252,62 +252,6 @@
                     </div>
                 </div>
             </div>
-
-            @php
-                $dashboardServiceGroups = \Illuminate\Support\Facades\Schema::hasTable('service_groups')
-                    && \Illuminate\Support\Facades\Schema::hasColumn('services', 'service_group_id')
-                    ? \App\Models\ServiceGroup::ordered()
-                        ->when(\Illuminate\Support\Facades\Schema::hasColumn('service_groups', 'is_active'), fn ($q) => $q->where('is_active', true))
-                        ->with(['services' => fn ($q) => $q->ordered()])
-                        ->get()
-                        ->filter(fn ($group) => $group->services->isNotEmpty())
-                        ->values()
-                    : collect();
-                $ungroupedDashboardServices = $allDashboardServices
-                    ->filter(fn ($svc) => empty($svc->service_group_id))
-                    ->values();
-            @endphp
-
-            @foreach ($dashboardServiceGroups as $dashboardGroup)
-                <div class="row mb-4">
-                    <div class="col-12">
-                        <div class="card shadow-sm border-0">
-                            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-                                <h4 class="mb-0 text-white"><i class="fas fa-folder-open mr-2"></i>{{ $dashboardGroup->name }}</h4>
-                                <span class="badge badge-secondary">{{ $dashboardGroup->services->count() }} {{ \Illuminate\Support\Str::plural('service', $dashboardGroup->services->count()) }}</span>
-                            </div>
-                            <div class="card-body">
-                                <div class="row">
-                                    @foreach ($dashboardGroup->services as $svc)
-                                        @include('services._dashboard-service-card', ['svc' => $svc])
-                                    @endforeach
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            @endforeach
-
-            @if ($ungroupedDashboardServices->count() > 0)
-            <div class="row mb-4">
-                <div class="col-12">
-                    <div class="card shadow-sm border-0">
-                        <div class="card-header bg-dark text-white">
-                            <h4 class="mb-0 text-white">
-                                <i class="fas fa-concierge-bell mr-2"></i>{{ $dashboardServiceGroups->isNotEmpty() ? 'Other Services' : 'Available Services' }}
-                            </h4>
-                        </div>
-                        <div class="card-body">
-                            <div class="row">
-                                @foreach ($ungroupedDashboardServices as $svc)
-                                    @include('services._dashboard-service-card', ['svc' => $svc])
-                                @endforeach
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            @endif
         @endif
         @if ($role == 1)
             <div class="row">

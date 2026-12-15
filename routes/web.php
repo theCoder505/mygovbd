@@ -125,7 +125,6 @@ Route::group(['middleware' => 'auth'], function () {
     });
 
     Route::prefix('admin/services')->name('admin.services.')->group(function () {
-        Route::get('/', [\App\Http\Controllers\Admin\ServiceController::class, 'index'])->name('index');
         Route::get('/create', [\App\Http\Controllers\Admin\ServiceController::class, 'create'])->name('create');
         Route::post('/', [\App\Http\Controllers\Admin\ServiceController::class, 'store'])->name('store');
         Route::post('/toggle-all', [\App\Http\Controllers\Admin\ServiceController::class, 'toggleAll'])->name('toggle-all');

@@ -131,15 +131,20 @@
                     @else
                         <span class="d-inline-flex align-items-center justify-content-center rounded"
                             style="width: 56px; height: 56px; background: #eef2ff; color: #4f46e5; border: 1px solid #c7d2fe; font-size: 24px;">
-                            <i class="fa fa-layer-group"></i>
+                            <i class="{{ $service->resolvedIconClass() }}"></i>
                         </span>
                     @endif
                     <div>
                         <div class="d-flex flex-wrap align-items-center" style="gap: 8px;">
                             <h3 class="mb-1 text-dark">{{ $service->name }}</h3>
                             @if ($service->group)
-                                <span class="badge badge-primary px-2 py-1" style="font-size: 11px;">
-                                    <i class="fa fa-folder mr-1"></i>{{ $service->group->name }}
+                                <span class="badge badge-primary px-2 py-1 d-inline-flex align-items-center" style="font-size: 11px; gap: 5px;">
+                                    @if ($service->group->icon_path)
+                                        <img src="{{ service_media_url($service->group->icon_path) }}" alt="{{ $service->group->name }}" style="width: 14px; height: 14px; object-fit: cover; border-radius: 3px;">
+                                    @else
+                                        <i class="{{ $service->group->resolvedIconClass() }}"></i>
+                                    @endif
+                                    <span>{{ $service->group->name }}</span>
                                 </span>
                             @endif
                         </div>

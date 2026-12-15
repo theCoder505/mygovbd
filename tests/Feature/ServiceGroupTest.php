@@ -116,6 +116,7 @@ class ServiceGroupTest extends TestCase
             'fields' => [['label' => 'NID Number', 'type' => 'text', 'is_required' => 1]],
         ])->assertRedirect(route('admin.service-groups.show', $group->id));
 
+        // Create without return_to still redirects to dedicated group manage page
         $this->actingAs($admin)->post(route('admin.services.store'), [
             'service_group_id' => $passportGroup->id,
             'name' => 'E-Passport Check',
@@ -123,7 +124,11 @@ class ServiceGroupTest extends TestCase
             'price' => 75,
             'is_active' => 1,
             'fields' => [['label' => 'Application ID', 'type' => 'text', 'is_required' => 1]],
-        ])->assertRedirect();
+        ])->assertRedirect(route('admin.service-groups.show', $passportGroup->id));
+
+        // /admin/services index page is removed
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('admin.services.index'));
+        $this->actingAs($admin)->get('/admin/services')->assertStatus(405);
 
         // Manage Groups uses drag-and-drop + Save Order (not up/down buttons)
         $manageGroupsHtml = $this->actingAs($admin)
@@ -197,12 +202,15 @@ class ServiceGroupTest extends TestCase
             $userServiceHtml
         );
 
-        // User sees both visible groups in order
+        // User sees both visible groups in order (in sidebar) and does not see service group cards in dashboard body
         $userHtml = $this->actingAs($user)
             ->get('/')
             ->assertOk()
             ->assertSee('Identity Services')
             ->assertSee('Travel &amp; Passport', false)
+            ->assertDontSee('Apply / View Results')
+            ->assertDontSee('Other Services')
+            ->assertDontSee('Available Services')
             ->getContent();
         $this->assertTrue(strpos($userHtml, 'Travel &amp; Passport') < strpos($userHtml, 'Identity Services'));
 
@@ -219,6 +227,7 @@ class ServiceGroupTest extends TestCase
             ->get('/')
             ->assertOk()
             ->assertDontSee('Identity Services')
+            ->assertDontSee('Smart NID Card')
             ->assertDontSee('Smart Card Reissue')
             ->assertSee('Travel &amp; Passport', false);
 
@@ -237,7 +246,8 @@ class ServiceGroupTest extends TestCase
             ->get('/')
             ->assertOk()
             ->assertSee('Identity Services')
-            ->assertSee('Smart Card Reissue');
+            ->assertSee('Smart NID Card')
+            ->assertDontSee('Smart Card Reissue');
 
         // Rename group
         $this->actingAs($admin)
@@ -359,5 +369,160 @@ class ServiceGroupTest extends TestCase
         $this->assertEquals('Completed', $subBob->status);
         $this->assertEquals('Completed', $subCarol->status);
         $this->assertEquals('Cancelled', $subDave->status);
+    }
+
+    public function test_service_group_and_service_icons_modal_image_upload_and_delete_from_manage_group_page()
+    {
+        Storage::fake('public');
+        $admin = $this->createUser(1);
+        $user = $this->createUser(2, 200);
+
+        // 1. Admin pages include the Font Awesome icon picker modal & Select Icon controls
+        $this->actingAs($admin)
+            ->get(route('admin.service-groups.create'))
+            ->assertOk()
+            ->assertSee('faIconPickerModal')
+            ->assertSee('Select Icon')
+            ->assertSee('Upload Image');
+
+        $this->actingAs($admin)
+            ->get(route('admin.services.create'))
+            ->assertOk()
+            ->assertSee('faIconPickerModal')
+            ->assertSee('Select Icon')
+            ->assertSee('Upload Image');
+
+        // 2. Creating a group without specifying an icon saves the default group icon ('fas fa-folder')
+        $this->actingAs($admin)->post(route('admin.service-groups.store'), [
+            'name' => 'Default Icon Group',
+            'redirect_to' => 'index',
+        ])->assertRedirect(route('admin.service-groups.index'));
+
+        $defaultGroup = ServiceGroup::where('name', 'Default Icon Group')->firstOrFail();
+        $this->assertSame(ServiceGroup::DEFAULT_ICON_CLASS, $defaultGroup->icon_class);
+        $this->assertNull($defaultGroup->icon_path);
+
+        // 3. Creating a group with a custom Font Awesome icon
+        $this->actingAs($admin)->post(route('admin.service-groups.store'), [
+            'name' => 'Passport Desk',
+            'icon_class' => 'fas fa-passport',
+            'redirect_to' => 'index',
+        ])->assertRedirect(route('admin.service-groups.index'));
+
+        $passportGroup = ServiceGroup::where('name', 'Passport Desk')->firstOrFail();
+        $this->assertSame('fas fa-passport', $passportGroup->icon_class);
+        $this->assertNull($passportGroup->icon_path);
+
+        // Manage Groups and Manage Group pages render the custom FA icon and icon picker modal
+        $this->actingAs($admin)
+            ->get(route('admin.service-groups.index'))
+            ->assertOk()
+            ->assertSee('faIconPickerModal')
+            ->assertSee('fas fa-passport');
+
+        $manageGroupHtml = $this->actingAs($admin)
+            ->get(route('admin.service-groups.show', $passportGroup->id))
+            ->assertOk()
+            ->assertSee('faIconPickerModal')
+            ->assertSee('fas fa-passport')
+            ->assertSee('Delete Group')
+            ->assertSee('id="deleteGroupModal"', false)
+            ->assertSee('action="' . route('admin.service-groups.destroy', $passportGroup->id) . '"', false)
+            ->getContent();
+        $this->assertStringContainsString('fas fa-fw fa-passport', $manageGroupHtml);
+
+        // 4. Updating group icon to an uploaded image stores it and serves via service.media
+        $groupImg = UploadedFile::fake()->image('group-badge.png', 80, 80)->size(60);
+        $this->actingAs($admin)->patch(route('admin.service-groups.update', $passportGroup->id), [
+            'icon' => $groupImg,
+            'icon_class' => 'fas fa-passport',
+        ])->assertRedirect();
+
+        $passportGroup->refresh();
+        $oldGroupIconPath = $passportGroup->icon_path;
+        $this->assertNotNull($oldGroupIconPath);
+        Storage::disk('public')->assertExists($oldGroupIconPath);
+
+        $this->actingAs($user)
+            ->get(service_media_url($oldGroupIconPath))
+            ->assertOk();
+
+        // 5. Creating a service with default icon, then custom FA icon, then image, then switching back to FA icon
+        $this->actingAs($admin)->post(route('admin.services.store'), [
+            'service_group_id' => $passportGroup->id,
+            'name' => 'Visa Check',
+            'price' => 40,
+            'is_active' => 1,
+            'fields' => [['label' => 'Passport No', 'type' => 'text', 'is_required' => 1]],
+        ])->assertRedirect();
+
+        $defaultSvc = Service::where('name', 'Visa Check')->firstOrFail();
+        $this->assertSame(Service::DEFAULT_ICON_CLASS, $defaultSvc->icon_class);
+        $this->assertNull($defaultSvc->icon_path);
+
+        // Create service with custom FA icon
+        $this->actingAs($admin)->post(route('admin.services.store'), [
+            'service_group_id' => $passportGroup->id,
+            'name' => 'E-Passport Renewal',
+            'icon_class' => 'fas fa-id-card',
+            'price' => 60,
+            'is_active' => 1,
+            'fields' => [['label' => 'NID', 'type' => 'text', 'is_required' => 1]],
+        ])->assertRedirect();
+
+        $faSvc = Service::where('name', 'E-Passport Renewal')->firstOrFail();
+        $this->assertSame('fas fa-id-card', $faSvc->icon_class);
+        $this->assertNull($faSvc->icon_path);
+
+        // User dashboard shows group image & service FA icon
+        $this->actingAs($user)
+            ->get('/')
+            ->assertOk()
+            ->assertSee(service_media_url($oldGroupIconPath))
+            ->assertSee('fas fa-id-card');
+
+        // Upload image to service, then switch back to FA icon (removes old image from storage)
+        $svcImg = UploadedFile::fake()->image('svc-logo.png', 80, 80)->size(60);
+        $this->actingAs($admin)->put(route('admin.services.update', $faSvc->id), [
+            'service_group_id' => $passportGroup->id,
+            'name' => 'E-Passport Renewal',
+            'price' => 60,
+            'is_active' => 1,
+            'icon' => $svcImg,
+            'icon_class' => 'fas fa-id-card',
+            'fields' => [['id' => $faSvc->fields()->first()->id, 'label' => 'NID', 'type' => 'text', 'is_required' => 1]],
+        ])->assertRedirect();
+
+        $faSvc->refresh();
+        $oldSvcImg = $faSvc->icon_path;
+        $this->assertNotNull($oldSvcImg);
+        Storage::disk('public')->assertExists($oldSvcImg);
+
+        $this->actingAs($admin)->put(route('admin.services.update', $faSvc->id), [
+            'service_group_id' => $passportGroup->id,
+            'name' => 'E-Passport Renewal',
+            'price' => 60,
+            'is_active' => 1,
+            'remove_icon' => 1,
+            'icon_class' => 'fas fa-globe',
+            'fields' => [['id' => $faSvc->fields()->first()->id, 'label' => 'NID', 'type' => 'text', 'is_required' => 1]],
+        ])->assertRedirect();
+
+        $faSvc->refresh();
+        $this->assertNull($faSvc->icon_path);
+        $this->assertSame('fas fa-globe', $faSvc->icon_class);
+        Storage::disk('public')->assertMissing($oldSvcImg);
+
+        // 6. Deleting the group from Manage Group page removes the group, cleans up its icon image, and ungroups services
+        $this->actingAs($admin)
+            ->delete(route('admin.service-groups.destroy', $passportGroup->id))
+            ->assertRedirect(route('admin.service-groups.index'));
+
+        $this->assertDatabaseMissing('service_groups', ['id' => $passportGroup->id]);
+        Storage::disk('public')->assertMissing($oldGroupIconPath);
+        $faSvc->refresh();
+        $defaultSvc->refresh();
+        $this->assertNull($faSvc->service_group_id);
+        $this->assertNull($defaultSvc->service_group_id);
     }
 }

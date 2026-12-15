@@ -8,6 +8,7 @@ use App\Models\ServiceGroup;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 class ServiceGroupController extends Controller
 {
@@ -63,9 +64,15 @@ class ServiceGroupController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'is_active' => ['nullable', 'boolean'],
+            'icon_class' => ['nullable', 'string', 'max:100', 'regex:/^(fa|fas|far|fab)\s+fa-[a-z0-9-]+$/i'],
+            'icon' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:5120'],
+            'remove_icon' => ['nullable', 'boolean'],
             'service_ids' => ['nullable', 'array'],
             'service_ids.*' => ['integer', 'exists:services,id'],
             'redirect_to' => ['nullable', 'string'],
+        ], [
+            'icon.max' => 'Group icon must not exceed 5MB.',
+            'icon_class.regex' => 'Please select a valid Font Awesome icon.',
         ]);
 
         $name = trim($data['name']);
@@ -80,26 +87,46 @@ class ServiceGroupController extends Controller
 
         $serviceIds = array_values(array_unique(array_map('intval', $data['service_ids'] ?? [])));
         $isActive = $request->has('is_active') ? $request->boolean('is_active') : true;
+        $iconClass = normalize_fa_icon_class($data['icon_class'] ?? null, ServiceGroup::DEFAULT_ICON_CLASS);
+        $uploadedIconPath = null;
 
-        $group = DB::transaction(function () use ($name, $serviceIds, $isActive) {
-            $attributes = [
-                'name' => $name,
-                'slug' => ServiceGroup::generateUniqueSlug($name),
-                'sort_order' => ((int) ServiceGroup::max('sort_order')) + 1,
-                'created_by' => auth()->id(),
-            ];
-            if (Schema::hasColumn('service_groups', 'is_active')) {
-                $attributes['is_active'] = $isActive;
+        try {
+            if ($request->hasFile('icon')) {
+                $uploadedIconPath = $request->file('icon')->store('service-groups/icons', 'public');
             }
 
-            $group = ServiceGroup::create($attributes);
+            $group = DB::transaction(function () use ($name, $serviceIds, $isActive, $iconClass, $uploadedIconPath) {
+                $attributes = [
+                    'name' => $name,
+                    'slug' => ServiceGroup::generateUniqueSlug($name),
+                    'sort_order' => ((int) ServiceGroup::max('sort_order')) + 1,
+                    'created_by' => auth()->id(),
+                ];
+                if (Schema::hasColumn('service_groups', 'is_active')) {
+                    $attributes['is_active'] = $isActive;
+                }
+                if (Schema::hasColumn('service_groups', 'icon_class')) {
+                    $attributes['icon_class'] = $iconClass;
+                }
+                if (Schema::hasColumn('service_groups', 'icon_path')) {
+                    $attributes['icon_path'] = $uploadedIconPath;
+                }
 
-            if ($serviceIds !== []) {
-                Service::whereIn('id', $serviceIds)->update(['service_group_id' => $group->id]);
+                $group = ServiceGroup::create($attributes);
+
+                if ($serviceIds !== []) {
+                    Service::whereIn('id', $serviceIds)->update(['service_group_id' => $group->id]);
+                }
+
+                return $group;
+            });
+        } catch (\Throwable $e) {
+            if ($uploadedIconPath && Storage::disk('public')->exists($uploadedIconPath)) {
+                Storage::disk('public')->delete($uploadedIconPath);
             }
 
-            return $group;
-        });
+            throw $e;
+        }
 
         if (($data['redirect_to'] ?? '') === 'index') {
             return redirect()
@@ -129,27 +156,88 @@ class ServiceGroupController extends Controller
         $this->ensureAdmin();
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'icon_class' => ['nullable', 'string', 'max:100', 'regex:/^(fa|fas|far|fab)\s+fa-[a-z0-9-]+$/i'],
+            'icon' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:5120'],
+            'remove_icon' => ['nullable', 'boolean'],
+        ], [
+            'icon.max' => 'Group icon must not exceed 5MB.',
+            'icon_class.regex' => 'Please select a valid Font Awesome icon.',
         ]);
 
-        $name = trim($data['name']);
-        if ($name === '') {
-            return back()->with('error', 'Group name cannot be empty.');
+        $updatePayload = [];
+        $nameUpdated = false;
+
+        if (array_key_exists('name', $data)) {
+            $name = trim($data['name']);
+            if ($name === '') {
+                return back()->with('error', 'Group name cannot be empty.');
+            }
+
+            $duplicate = ServiceGroup::where('id', '!=', $serviceGroup->id)
+                ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
+                ->exists();
+            if ($duplicate) {
+                return back()->with('error', "Another service group named \"{$name}\" already exists.");
+            }
+
+            $nameUpdated = $name !== $serviceGroup->name;
+            $updatePayload['name'] = $name;
+            $updatePayload['slug'] = ServiceGroup::generateUniqueSlug($name, $serviceGroup->id);
         }
 
-        $duplicate = ServiceGroup::where('id', '!=', $serviceGroup->id)
-            ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
-            ->exists();
-        if ($duplicate) {
-            return back()->with('error', "Another service group named \"{$name}\" already exists.");
+        $newIconPath = null;
+        $oldIconToDelete = null;
+        $iconUpdated = false;
+
+        try {
+            if ($request->hasFile('icon')) {
+                $newIconPath = $request->file('icon')->store('service-groups/icons', 'public');
+                $oldIconToDelete = $serviceGroup->icon_path;
+                if (Schema::hasColumn('service_groups', 'icon_path')) {
+                    $updatePayload['icon_path'] = $newIconPath;
+                }
+                $iconUpdated = true;
+            } elseif ($request->boolean('remove_icon')) {
+                $oldIconToDelete = $serviceGroup->icon_path;
+                if (Schema::hasColumn('service_groups', 'icon_path')) {
+                    $updatePayload['icon_path'] = null;
+                }
+                $iconUpdated = true;
+            }
+
+            if ($request->has('icon_class') && Schema::hasColumn('service_groups', 'icon_class')) {
+                $updatePayload['icon_class'] = normalize_fa_icon_class(
+                    $data['icon_class'] ?? null,
+                    ServiceGroup::DEFAULT_ICON_CLASS
+                );
+                $iconUpdated = true;
+            }
+
+            if ($updatePayload !== []) {
+                $serviceGroup->update($updatePayload);
+            }
+
+            if ($oldIconToDelete && Storage::disk('public')->exists($oldIconToDelete)) {
+                Storage::disk('public')->delete($oldIconToDelete);
+            }
+        } catch (\Throwable $e) {
+            if ($newIconPath && Storage::disk('public')->exists($newIconPath)) {
+                Storage::disk('public')->delete($newIconPath);
+            }
+
+            throw $e;
         }
 
-        $serviceGroup->update([
-            'name' => $name,
-            'slug' => ServiceGroup::generateUniqueSlug($name, $serviceGroup->id),
-        ]);
+        if ($nameUpdated && $iconUpdated) {
+            $message = "Service group \"{$serviceGroup->name}\" updated successfully.";
+        } elseif ($iconUpdated && ! array_key_exists('name', $data)) {
+            $message = "Icon updated for \"{$serviceGroup->name}\".";
+        } else {
+            $message = "Service group renamed to \"{$serviceGroup->name}\".";
+        }
 
-        return back()->with('success', "Service group renamed to \"{$serviceGroup->name}\".");
+        return back()->with('success', $message);
     }
 
     public function toggleStatus(ServiceGroup $serviceGroup)
@@ -210,6 +298,7 @@ class ServiceGroupController extends Controller
         $this->ensureAdmin();
 
         $groupName = $serviceGroup->name;
+        $iconPath = $serviceGroup->icon_path;
 
         DB::transaction(function () use ($serviceGroup) {
             Service::where('service_group_id', $serviceGroup->id)
@@ -217,6 +306,10 @@ class ServiceGroupController extends Controller
 
             $serviceGroup->delete();
         });
+
+        if ($iconPath && Storage::disk('public')->exists($iconPath)) {
+            Storage::disk('public')->delete($iconPath);
+        }
 
         return redirect()
             ->route('admin.service-groups.index')

@@ -43,7 +43,7 @@
                                      class="service-icon-thumb">
                             @else
                                 <span class="service-icon-placeholder">
-                                    <i class="fa fa-layer-group"></i>
+                                    <i class="{{ $service->resolvedIconClass() }}"></i>
                                 </span>
                             @endif
                             <div style="min-width: 190px;">

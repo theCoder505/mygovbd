@@ -19,8 +19,15 @@
                 </div>
                 @if ($serviceGroup)
                     <div class="group-name-display d-flex align-items-center flex-wrap" id="groupShowDisplay" style="gap: 10px;">
-                        <h3 class="mb-0 text-dark">
-                            <i class="fas fa-folder-open text-primary mr-2"></i>{{ $serviceGroup->name }}
+                        <h3 class="mb-0 text-dark d-flex align-items-center" style="gap: 10px;">
+                            @if ($serviceGroup->icon_path)
+                                <img src="{{ service_media_url($serviceGroup->icon_path) }}"
+                                     alt="{{ $serviceGroup->name }}"
+                                     style="width: 36px; height: 36px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1;">
+                            @else
+                                <i class="{{ $serviceGroup->resolvedIconClass() }} text-primary"></i>
+                            @endif
+                            <span>{{ $serviceGroup->name }}</span>
                         </h3>
                         <span class="badge {{ $serviceGroup->is_active ? 'badge-info' : 'badge-danger' }}">
                             {{ $serviceGroup->is_active ? 'Visible' : 'Hidden' }}
@@ -28,29 +35,44 @@
                         <button type="button"
                                 class="btn btn-sm btn-outline-secondary"
                                 id="btnToggleGroupShowEdit"
-                                title="Rename group">
-                            <i class="fa fa-pen mr-1"></i> Rename Group
+                                title="Edit group name or icon">
+                            <i class="fa fa-pen mr-1"></i> Edit Group / Icon
                         </button>
                     </div>
                     <form action="{{ route('admin.service-groups.update', $serviceGroup->id) }}"
                           method="POST"
-                          class="align-items-center mt-1"
+                          enctype="multipart/form-data"
+                          class="mt-2 p-3 rounded border bg-light"
                           id="groupShowEditForm"
-                          style="display: none; gap: 8px;">
+                          style="display: none; max-width: 560px;">
                         @csrf
                         @method('PATCH')
-                        <input type="text"
-                               name="name"
-                               value="{{ $serviceGroup->name }}"
-                               class="form-control form-control-sm"
-                               style="max-width: 280px;"
-                               required>
-                        <button type="submit" class="btn btn-sm btn-primary">
-                            <i class="fa fa-check mr-1"></i> Save Name
-                        </button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" id="btnCancelGroupShowEdit">
-                            Cancel
-                        </button>
+                        <div class="mb-3">
+                            <label class="form-label text-dark small font-weight-bold">Group Name <span class="text-danger">*</span></label>
+                            <input type="text"
+                                   name="name"
+                                   value="{{ old('name', $serviceGroup->name) }}"
+                                   class="form-control form-control-sm"
+                                   required>
+                        </div>
+                        <div class="mb-3">
+                            @include('admin.partials._icon-picker-field', [
+                                'pickerId' => 'groupShowIconPicker',
+                                'label' => 'Group Icon (Font Awesome or Image, max 5MB)',
+                                'iconClass' => $serviceGroup->resolvedIconClass(),
+                                'defaultIconClass' => \App\Models\ServiceGroup::DEFAULT_ICON_CLASS,
+                                'iconPath' => $serviceGroup->icon_path,
+                                'compact' => true,
+                            ])
+                        </div>
+                        <div class="d-flex justify-content-end" style="gap: 8px;">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="btnCancelGroupShowEdit">
+                                Cancel
+                            </button>
+                            <button type="submit" class="btn btn-sm btn-primary">
+                                <i class="fa fa-save mr-1"></i> Save Changes
+                            </button>
+                        </div>
                     </form>
                 @else
                     <h3 class="mb-0 text-dark">
@@ -73,6 +95,12 @@
                             {{ $serviceGroup->is_active ? 'Hide Group' : 'Unhide Group' }}
                         </button>
                     </form>
+                    <button type="button"
+                            class="btn btn-danger btn-sm"
+                            data-toggle="modal"
+                            data-target="#deleteGroupModal">
+                        <i class="fa fa-trash mr-1"></i> Delete Group
+                    </button>
                 @endif
                 <a href="{{ route('admin.service-groups.index') }}" class="btn btn-outline-secondary btn-sm">
                     <i class="fa fa-folder-open mr-1"></i> All Groups
@@ -140,6 +168,44 @@
         ])
     </div>
 </div>
+
+@if ($serviceGroup)
+    <!-- Delete Group Confirmation Modal -->
+    <div class="modal fade" id="deleteGroupModal" tabindex="-1" role="dialog" aria-labelledby="deleteGroupModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content text-dark">
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark" id="deleteGroupModalLabel">
+                        <i class="fa fa-exclamation-triangle text-danger mr-2"></i>Confirm Delete Group
+                    </h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">Are you sure you want to delete service group <strong>"{{ $serviceGroup->name }}"</strong>?</p>
+                    <p class="text-muted small mb-0">
+                        @if ($totalInGroup > 0)
+                            The {{ $totalInGroup }} {{ \Illuminate\Support\Str::plural('service', $totalInGroup) }} inside this group will not be deleted; they will become ungrouped.
+                        @else
+                            This empty group will be removed.
+                        @endif
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                    <form method="POST" action="{{ route('admin.service-groups.destroy', $serviceGroup->id) }}">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-danger">Yes, Delete Group</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @include('admin.partials._icon-picker-modal')
+@endif
 @endsection
 
 @section('javascript')
@@ -147,7 +213,7 @@
 <script>
     $('#btnToggleGroupShowEdit').on('click', function () {
         $('#groupShowDisplay').removeClass('d-flex').hide();
-        $('#groupShowEditForm').css('display', 'flex');
+        $('#groupShowEditForm').show();
         $('#groupShowEditForm input[name="name"]').focus().select();
     });
 

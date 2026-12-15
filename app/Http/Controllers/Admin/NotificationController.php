@@ -49,7 +49,7 @@ class NotificationController extends Controller
         }
 
         return redirect()
-            ->route('admin.services.index')
+            ->route('admin.service-groups.index')
             ->with('error', 'This service or submission no longer exists.');
     }
 

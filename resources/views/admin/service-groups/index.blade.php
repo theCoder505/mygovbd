@@ -150,9 +150,15 @@
                                 <i class="fas fa-grip-vertical"></i>
                             </span>
                             <a href="{{ route('admin.service-groups.show', $group->id) }}"
-                               class="d-inline-flex align-items-center justify-content-center rounded text-decoration-none"
+                               class="d-inline-flex align-items-center justify-content-center rounded text-decoration-none overflow-hidden"
                                style="width: 44px; height: 44px; background: #eef2ff; color: #4f46e5; border: 1px solid #c7d2fe;">
-                                <i class="fas fa-folder-open" style="font-size: 18px;"></i>
+                                @if ($group->icon_path)
+                                    <img src="{{ service_media_url($group->icon_path) }}"
+                                         alt="{{ $group->name }}"
+                                         style="width: 100%; height: 100%; object-fit: cover;">
+                                @else
+                                    <i class="{{ $group->resolvedIconClass() }}" style="font-size: 18px;"></i>
+                                @endif
                             </a>
                             <div style="flex: 1; min-width: 180px;">
                                 <div class="group-name-display d-flex align-items-center flex-wrap" id="groupDisplay{{ $group->id }}" style="gap: 8px;">
@@ -175,6 +181,12 @@
                                             data-group-id="{{ $group->id }}"
                                             title="Rename group">
                                         <i class="fa fa-pen" style="font-size: 11px;"></i> Rename
+                                    </button>
+                                    <button type="button"
+                                            class="btn btn-xs btn-outline-primary py-0 px-2 btn-toggle-group-icon-edit"
+                                            data-group-id="{{ $group->id }}"
+                                            title="Change group icon">
+                                        <i class="fas fa-shapes" style="font-size: 11px;"></i> Icon
                                     </button>
                                 </div>
 
@@ -200,6 +212,34 @@
                                             style="height: 32px;">
                                         &times;
                                     </button>
+                                </form>
+
+                                <form action="{{ route('admin.service-groups.update', $group->id) }}"
+                                      method="POST"
+                                      enctype="multipart/form-data"
+                                      class="group-icon-edit-form mt-2 p-2 rounded border bg-light"
+                                      id="groupIconEditForm{{ $group->id }}"
+                                      style="display: none; max-width: 520px;">
+                                    @csrf
+                                    @method('PATCH')
+                                    @include('admin.partials._icon-picker-field', [
+                                        'pickerId' => 'groupIconPicker' . $group->id,
+                                        'iconClass' => $group->resolvedIconClass(),
+                                        'defaultIconClass' => \App\Models\ServiceGroup::DEFAULT_ICON_CLASS,
+                                        'iconPath' => $group->icon_path,
+                                        'compact' => true,
+                                        'ignoreOld' => true,
+                                    ])
+                                    <div class="d-flex justify-content-end mt-2" style="gap: 6px;">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-secondary btn-cancel-group-icon-edit"
+                                                data-group-id="{{ $group->id }}">
+                                            Cancel
+                                        </button>
+                                        <button type="submit" class="btn btn-sm btn-primary">
+                                            <i class="fa fa-save mr-1"></i> Save Icon
+                                        </button>
+                                    </div>
                                 </form>
                             </div>
                         </div>
@@ -328,6 +368,8 @@
         </div>
     </div>
 </div>
+
+@include('admin.partials._icon-picker-modal')
 @endsection
 
 @section('javascript')
@@ -343,6 +385,16 @@
         const id = $(this).data('group-id');
         $('#groupEditForm' + id).hide();
         $('#groupDisplay' + id).addClass('d-flex').show();
+    });
+
+    $(document).on('click', '.btn-toggle-group-icon-edit', function () {
+        const id = $(this).data('group-id');
+        $('#groupIconEditForm' + id).toggle();
+    });
+
+    $(document).on('click', '.btn-cancel-group-icon-edit', function () {
+        const id = $(this).data('group-id');
+        $('#groupIconEditForm' + id).hide();
     });
 
     $(document).on('click', '.btn-delete-group', function () {
@@ -394,7 +446,7 @@
         let draggedRow = null;
 
         container.addEventListener('dragstart', function (e) {
-            if (e.target.closest('input, button, a, select, textarea')) {
+            if (e.target.closest('input, button, a, select, textarea, label, .group-icon-edit-form')) {
                 e.preventDefault();
                 return;
             }

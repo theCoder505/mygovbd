@@ -44,7 +44,7 @@ class DynamicServiceTest extends TestCase
         $user = $this->createUser(2);
 
         $this->actingAs($user)
-            ->get(route('admin.services.index'))
+            ->get(route('admin.service-groups.index'))
             ->assertStatus(403);
 
         $this->actingAs($user)
@@ -92,7 +92,7 @@ class DynamicServiceTest extends TestCase
             ],
         ]);
 
-        $response->assertRedirect(route('admin.services.index'));
+        $response->assertRedirect(route('admin.service-groups.ungrouped'));
 
         $service = Service::where('name', 'NID Correction')->first();
         $this->assertNotNull($service);
@@ -124,13 +124,13 @@ class DynamicServiceTest extends TestCase
 
         $service = Service::where('name', 'Birth Info Update')->firstOrFail();
 
-        // User sees wallet balance & service on dashboard and sidebar
+        // User sees wallet balance on dashboard and service in sidebar (without dashboard service cards)
         $this->actingAs($user)
             ->get('/')
             ->assertOk()
             ->assertSee('200.00 TK')
-            ->assertSee('Birth Info Update')
-            ->assertSee('Quick online service');
+            ->assertSee('Quick online service')
+            ->assertDontSee('Available Services');
 
         // Reject wrong file type (.xlsx when only pdf is allowed)
         $wrongFile = UploadedFile::fake()->create('sheet.xlsx', 50, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -236,10 +236,10 @@ class DynamicServiceTest extends TestCase
 
         $this->assertEquals(0, ServiceSubmission::where('service_id', $service->id)->count());
 
-        // Admin deletes service
+        // Admin deletes service -> redirects to ungrouped services page
         $this->actingAs($admin)
             ->delete(route('admin.services.destroy', $service->id))
-            ->assertRedirect(route('admin.services.index'));
+            ->assertRedirect(route('admin.service-groups.ungrouped'));
 
         $this->assertDatabaseMissing('services', ['id' => $service->id]);
     }
@@ -266,10 +266,10 @@ class DynamicServiceTest extends TestCase
 
         $service = Service::where('name', 'Trade License')->firstOrFail();
 
-        $this->actingAs($admin)->get(route('admin.services.index'))->assertOk()->assertSee('Trade License');
+        $this->actingAs($admin)->get(route('admin.service-groups.ungrouped'))->assertOk()->assertSee('Trade License');
         $this->actingAs($admin)->get(route('admin.services.edit', $service->id))->assertOk()->assertSee('Business Name');
 
-        // Edit service: rename, update existing field, add Word/Excel file field
+        // Edit service: rename, update existing field, add Word/Excel file field (stays on edit page)
         $firstField = $service->fields()->first();
         $this->actingAs($admin)->put(route('admin.services.update', $service->id), [
             'name' => 'Trade License Pro',
@@ -280,7 +280,7 @@ class DynamicServiceTest extends TestCase
                 ['id' => $firstField->id, 'label' => 'Company Name', 'type' => 'text', 'is_required' => 1],
                 ['label' => 'Document', 'type' => 'file', 'is_required' => 1, 'allowed_file_types' => ['word', 'xlsx']],
             ],
-        ])->assertRedirect(route('admin.services.index'));
+        ])->assertRedirect(route('admin.services.edit', $service->id));
 
         $service->refresh();
         $this->assertEquals('Trade License Pro', $service->name);
