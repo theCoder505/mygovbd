@@ -4,25 +4,24 @@
 </li>
 
 @if (auth()->user()->role == 1)
-    <a class="nav-link {{ str_starts_with(request()->route()->getName() ?? '', 'admin.services.') ? 'active' : '' }}"
-        href="#" data-toggle="collapse"
-        aria-expanded="{{ str_starts_with(request()->route()->getName() ?? '', 'admin.services.') ? 'true' : 'false' }}"
-        data-target="#submenu-services" aria-controls="submenu-services">
-        <i class="fas fa-fw fa-list-alt"></i>Dynamic Services
-    </a>
-    <div id="submenu-services"
-        class="collapse submenu {{ str_starts_with(request()->route()->getName() ?? '', 'admin.services.') ? 'show' : '' }}">
-        <ul class="nav flex-column">
-            <li class="nav-item">
-                <a class="nav-link {{ request()->route()->getName() == 'admin.services.index' ? 'active' : '' }}"
-                    href="{{ route('admin.services.index') }}">Manage Services</a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link {{ request()->route()->getName() == 'admin.services.create' ? 'active' : '' }}"
-                    href="{{ route('admin.services.create') }}">Create Service</a>
-            </li>
-        </ul>
-    </div>
+    <li class="nav-item">
+        <a class="nav-link {{ request()->routeIs('admin.service-groups.index', 'admin.service-groups.show', 'admin.service-groups.ungrouped', 'admin.services.index', 'admin.services.edit') ? 'active' : '' }}"
+            href="{{ route('admin.service-groups.index') }}">
+            <i class="fas fa-fw fa-folder-open"></i>Manage Groups
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {{ request()->routeIs('admin.service-groups.create') ? 'active' : '' }}"
+            href="{{ route('admin.service-groups.create') }}">
+            <i class="fas fa-fw fa-folder-plus"></i>Create Group
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {{ request()->routeIs('admin.services.create') ? 'active' : '' }}"
+            href="{{ route('admin.services.create') }}">
+            <i class="fas fa-fw fa-plus-circle"></i>Create Service
+        </a>
+    </li>
 @endif
 
 

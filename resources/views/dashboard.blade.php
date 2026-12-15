@@ -164,8 +164,11 @@
                         <div class="card-header bg-dark d-flex flex-wrap justify-content-between align-items-center" style="gap: 10px;">
                             <h3 class="mb-0 text-white"><i class="fas fa-list-alt mr-2"></i>Dynamic Services System</h3>
                             <div class="d-flex flex-wrap" style="gap: 8px;">
-                                <a href="{{ route('admin.services.index') }}" class="btn btn-outline-light btn-sm">
-                                    <i class="fa fa-list mr-1"></i> Manage Services
+                                <a href="{{ route('admin.service-groups.index') }}" class="btn btn-outline-light btn-sm">
+                                    <i class="fa fa-folder-open mr-1"></i> Manage Groups
+                                </a>
+                                <a href="{{ route('admin.service-groups.create') }}" class="btn btn-outline-info btn-sm">
+                                    <i class="fa fa-folder-plus mr-1"></i> Create Group
                                 </a>
                                 <a href="{{ route('admin.services.create') }}" class="btn btn-primary btn-sm">
                                     <i class="fa fa-plus mr-1"></i> Create New Service

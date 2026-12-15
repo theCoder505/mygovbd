@@ -44,6 +44,8 @@
     }
 @endphp
 
+<input type="hidden" name="return_to" value="{{ old('return_to', request('return_to')) }}">
+
 <div class="row">
     <div class="col-md-6 mb-3">
         <label class="form-label text-dark">Service Group</label>

@@ -116,6 +116,15 @@ class ServiceController extends Controller
                 return $service;
             });
 
+            if ($request->input('return_to') === 'group') {
+                $targetRoute = $service->service_group_id
+                    ? route('admin.service-groups.show', $service->service_group_id)
+                    : route('admin.service-groups.ungrouped');
+
+                return redirect($targetRoute)
+                    ->with('success', "Service \"{$service->name}\" created successfully.");
+            }
+
             return redirect()
                 ->route('admin.services.index')
                 ->with('success', "Service \"{$service->name}\" created successfully.");
@@ -184,6 +193,15 @@ class ServiceController extends Controller
 
             if ($oldIconToDelete && Storage::disk('public')->exists($oldIconToDelete)) {
                 Storage::disk('public')->delete($oldIconToDelete);
+            }
+
+            if ($request->input('return_to') === 'group') {
+                $targetRoute = $service->service_group_id
+                    ? route('admin.service-groups.show', $service->service_group_id)
+                    : route('admin.service-groups.ungrouped');
+
+                return redirect($targetRoute)
+                    ->with('success', "Service \"{$service->name}\" updated successfully.");
             }
 
             return redirect()
@@ -366,17 +384,27 @@ class ServiceController extends Controller
         return back()->with('success', "All services have been {$label}.");
     }
 
-    public function destroy(Service $service)
+    public function destroy(Request $request, Service $service)
     {
         $this->ensureAdmin();
 
         $serviceName = $service->name;
         $iconPath = $service->icon_path;
+        $groupId = $service->service_group_id;
 
         $service->delete();
 
         if ($iconPath && Storage::disk('public')->exists($iconPath)) {
             Storage::disk('public')->delete($iconPath);
+        }
+
+        if ($request->input('return_to') === 'group') {
+            $targetRoute = $groupId
+                ? route('admin.service-groups.show', $groupId)
+                : route('admin.service-groups.ungrouped');
+
+            return redirect($targetRoute)
+                ->with('success', "Service \"{$serviceName}\" has been deleted.");
         }
 
         return redirect()

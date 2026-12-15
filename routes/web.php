@@ -113,7 +113,11 @@ Route::group(['middleware' => 'auth'], function () {
 
     // Dynamic Services (Admin)
     Route::prefix('admin/service-groups')->name('admin.service-groups.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\ServiceGroupController::class, 'index'])->name('index');
+        Route::get('/create', [\App\Http\Controllers\Admin\ServiceGroupController::class, 'create'])->name('create');
         Route::post('/', [\App\Http\Controllers\Admin\ServiceGroupController::class, 'store'])->name('store');
+        Route::get('/ungrouped', [\App\Http\Controllers\Admin\ServiceGroupController::class, 'ungrouped'])->name('ungrouped');
+        Route::get('/{serviceGroup}', [\App\Http\Controllers\Admin\ServiceGroupController::class, 'show'])->name('show');
         Route::patch('/{serviceGroup}', [\App\Http\Controllers\Admin\ServiceGroupController::class, 'update'])->name('update');
         Route::patch('/{serviceGroup}/order', [\App\Http\Controllers\Admin\ServiceGroupController::class, 'updateOrder'])->name('update-order');
         Route::delete('/{serviceGroup}', [\App\Http\Controllers\Admin\ServiceGroupController::class, 'destroy'])->name('destroy');
