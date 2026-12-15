@@ -28,59 +28,76 @@
 
 
 
-@if (auth()->check() && isset($sidebarServices) && $sidebarServices->count() > 0)
+@if (auth()->check() && ((isset($sidebarServiceGroups) && $sidebarServiceGroups->count() > 0) || (isset($sidebarUngroupedServices) && $sidebarUngroupedServices->count() > 0)))
     @php
         $isAdminSidebar = (int) auth()->user()->role === 1;
         $isSidebarServicesOpen = request()->routeIs('services.show') || request()->routeIs('admin.services.submissions*');
         $currentRouteService = request()->route('service');
         $currentRouteServiceId = is_object($currentRouteService) ? $currentRouteService->id : $currentRouteService;
+        $hasNonEmptyGroups = isset($sidebarServiceGroups) && $sidebarServiceGroups->contains(fn ($g) => $g->services->isNotEmpty());
     @endphp
-    <li class="nav-item">
-        <a class="nav-link {{ $isSidebarServicesOpen ? 'active' : '' }}" href="#"
-            data-toggle="collapse" aria-expanded="{{ $isSidebarServicesOpen ? 'true' : 'false' }}"
-            data-target="#submenu-sidebar-services" aria-controls="submenu-sidebar-services">
-            <i class="fas fa-fw fa-concierge-bell"></i> Services
-        </a>
-        <div id="submenu-sidebar-services"
-            class="collapse submenu {{ $isSidebarServicesOpen ? 'show' : '' }}">
-            <ul class="nav flex-column">
-                @foreach ($sidebarServices as $sidebarService)
-                    @php
-                        $sidebarServiceUrl = $isAdminSidebar
-                            ? route('admin.services.submissions', $sidebarService->id)
-                            : route('services.show', $sidebarService->slug);
-                        $isSidebarItemActive = $isSidebarServicesOpen && (int) $currentRouteServiceId === (int) $sidebarService->id;
-                    @endphp
-                    <li class="nav-item">
-                        <a class="nav-link d-flex align-items-center {{ $isSidebarItemActive ? 'active' : '' }}"
-                            href="{{ $sidebarServiceUrl }}"
-                            style="gap: 10px; padding-top: 9px; padding-bottom: 9px;">
-                            @if ($sidebarService->icon_path)
-                                <img src="{{ service_media_url($sidebarService->icon_path) }}"
-                                    alt="{{ $sidebarService->name }}"
-                                    style="width: 28px; height: 28px; min-width: 28px; flex-shrink: 0; object-fit: cover; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2);">
-                            @else
-                                <span class="d-inline-flex align-items-center justify-content-center"
-                                    style="width: 28px; height: 28px; min-width: 28px; flex-shrink: 0; border-radius: 6px; background: rgba(89, 105, 255, 0.2); color: #8ea0ff; border: 1px solid rgba(89, 105, 255, 0.35);">
-                                    <i class="fa fa-layer-group" style="font-size: 13px; margin: 0;"></i>
-                                </span>
-                            @endif
-                            <div style="line-height: 1.25; overflow: hidden; flex: 1;">
-                                <div class="d-flex align-items-center justify-content-between" style="gap: 6px;">
-                                    <span class="text-truncate"
-                                        style="font-weight: 600;">{{ $sidebarService->tagline ?: $sidebarService->name }}</span>
-                                    @if (!$sidebarService->is_active)
-                                        <span class="badge badge-danger"
-                                            style="position: static; right: auto; font-size: 10px; padding: 2px 5px;">Disabled</span>
-                                    @endif
-                                </div>
-                            </div>
-                        </a>
-                    </li>
-                @endforeach
-            </ul>
-        </div>
-    </li>
+
+    @if (isset($sidebarServiceGroups))
+        @foreach ($sidebarServiceGroups as $sidebarGroup)
+            @if ($sidebarGroup->services->isNotEmpty() || $isAdminSidebar)
+                @php
+                    $groupCollapseId = 'submenu-service-group-' . $sidebarGroup->id;
+                    $isGroupActive = $isSidebarServicesOpen && $sidebarGroup->services->contains(fn ($s) => (int) $s->id === (int) $currentRouteServiceId);
+                @endphp
+                <li class="nav-item">
+                    <a class="nav-link {{ $isGroupActive ? 'active' : '' }}" href="#"
+                        data-toggle="collapse" aria-expanded="{{ $isGroupActive ? 'true' : 'false' }}"
+                        data-target="#{{ $groupCollapseId }}" aria-controls="{{ $groupCollapseId }}">
+                        <i class="fas fa-fw fa-folder"></i> {{ $sidebarGroup->name }}
+                    </a>
+                    <div id="{{ $groupCollapseId }}"
+                        class="collapse submenu {{ $isGroupActive ? 'show' : '' }}">
+                        <ul class="nav flex-column">
+                            @forelse ($sidebarGroup->services as $sidebarService)
+                                @include('layouts.sidebars._service-item', [
+                                    'sidebarService' => $sidebarService,
+                                    'isAdminSidebar' => $isAdminSidebar,
+                                    'isSidebarServicesOpen' => $isSidebarServicesOpen,
+                                    'currentRouteServiceId' => $currentRouteServiceId,
+                                ])
+                            @empty
+                                <li class="nav-item">
+                                    <span class="nav-link text-muted small" style="cursor: default;">No services in this group</span>
+                                </li>
+                            @endforelse
+                        </ul>
+                    </div>
+                </li>
+            @endif
+        @endforeach
+    @endif
+
+    @if (isset($sidebarUngroupedServices) && $sidebarUngroupedServices->isNotEmpty())
+        @php
+            $isUngroupedActive = $isSidebarServicesOpen && $sidebarUngroupedServices->contains(fn ($s) => (int) $s->id === (int) $currentRouteServiceId);
+            $ungroupedSidebarLabel = $hasNonEmptyGroups ? 'Ungrouped Services' : 'All Services';
+        @endphp
+        <li class="nav-item">
+            <a class="nav-link {{ $isUngroupedActive ? 'active' : '' }}" href="#"
+                data-toggle="collapse" aria-expanded="{{ $isUngroupedActive ? 'true' : 'false' }}"
+                data-target="#submenu-sidebar-services" aria-controls="submenu-sidebar-services">
+                <i class="fas fa-fw fa-concierge-bell"></i> {{ $ungroupedSidebarLabel }}
+            </a>
+            <div id="submenu-sidebar-services"
+                class="collapse submenu {{ $isUngroupedActive ? 'show' : '' }}">
+                <ul class="nav flex-column">
+                    @foreach ($sidebarUngroupedServices as $sidebarService)
+                        @include('layouts.sidebars._service-item', [
+                            'sidebarService' => $sidebarService,
+                            'isAdminSidebar' => $isAdminSidebar,
+                            'isSidebarServicesOpen' => $isSidebarServicesOpen,
+                            'currentRouteServiceId' => $currentRouteServiceId,
+                        ])
+                    @endforeach
+                </ul>
+            </div>
+        </li>
+    @endif
 @endif
 
 

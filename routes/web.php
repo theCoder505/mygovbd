@@ -112,6 +112,13 @@ Route::group(['middleware' => 'auth'], function () {
     Route::post('/setting-troe', [\App\Http\Controllers\HomeController::class, 'setting_store'])->name('setting.store');
 
     // Dynamic Services (Admin)
+    Route::prefix('admin/service-groups')->name('admin.service-groups.')->group(function () {
+        Route::post('/', [\App\Http\Controllers\Admin\ServiceGroupController::class, 'store'])->name('store');
+        Route::patch('/{serviceGroup}', [\App\Http\Controllers\Admin\ServiceGroupController::class, 'update'])->name('update');
+        Route::patch('/{serviceGroup}/order', [\App\Http\Controllers\Admin\ServiceGroupController::class, 'updateOrder'])->name('update-order');
+        Route::delete('/{serviceGroup}', [\App\Http\Controllers\Admin\ServiceGroupController::class, 'destroy'])->name('destroy');
+    });
+
     Route::prefix('admin/services')->name('admin.services.')->group(function () {
         Route::get('/', [\App\Http\Controllers\Admin\ServiceController::class, 'index'])->name('index');
         Route::get('/create', [\App\Http\Controllers\Admin\ServiceController::class, 'create'])->name('create');
@@ -122,6 +129,7 @@ Route::group(['middleware' => 'auth'], function () {
         Route::put('/{service}', [\App\Http\Controllers\Admin\ServiceController::class, 'update'])->name('update');
         Route::patch('/{service}/name', [\App\Http\Controllers\Admin\ServiceController::class, 'updateName'])->name('update-name');
         Route::patch('/{service}/tagline', [\App\Http\Controllers\Admin\ServiceController::class, 'updateTagline'])->name('update-tagline');
+        Route::patch('/{service}/group', [\App\Http\Controllers\Admin\ServiceController::class, 'updateGroup'])->name('update-group');
         Route::patch('/{service}/order', [\App\Http\Controllers\Admin\ServiceController::class, 'updateOrder'])->name('update-order');
         Route::patch('/{service}/toggle-status', [\App\Http\Controllers\Admin\ServiceController::class, 'toggleStatus'])->name('toggle-status');
         Route::delete('/{service}', [\App\Http\Controllers\Admin\ServiceController::class, 'destroy'])->name('destroy');

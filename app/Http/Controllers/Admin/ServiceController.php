@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Service;
 use App\Models\ServiceField;
+use App\Models\ServiceGroup;
 use App\Models\ServiceSubmission;
 use App\Notifications\ServiceSubmissionAcceptedNotification;
 use App\Notifications\ServiceSubmittedNotification;
@@ -29,12 +30,14 @@ class ServiceController extends Controller
 
         $search = trim((string) $request->input('search'));
         $status = $request->input('status');
+        $groupId = $request->input('group_id');
 
-        $services = Service::withCount([
-            'fields',
-            'submissions',
-            'submissions as pending_submissions_count' => fn ($q) => $q->where('status', 'Pending'),
-        ])
+        $services = Service::with('group')
+            ->withCount([
+                'fields',
+                'submissions',
+                'submissions as pending_submissions_count' => fn ($q) => $q->where('status', 'Pending'),
+            ])
             ->when($search !== '', function ($q) use ($search) {
                 $q->where(function ($sub) use ($search) {
                     $sub->where('name', 'like', "%{$search}%")
@@ -43,16 +46,26 @@ class ServiceController extends Controller
             })
             ->when($status === 'active', fn ($q) => $q->where('is_active', true))
             ->when($status === 'disabled', fn ($q) => $q->where('is_active', false))
+            ->when($groupId === 'ungrouped', fn ($q) => $q->whereNull('service_group_id'))
+            ->when($groupId !== null && $groupId !== '' && $groupId !== 'ungrouped' && is_numeric($groupId), function ($q) use ($groupId) {
+                $q->where('service_group_id', (int) $groupId);
+            })
             ->ordered()
             ->get();
+
+        $serviceGroups = Schema::hasTable('service_groups')
+            ? ServiceGroup::withCount('services')->ordered()->get()
+            : collect();
 
         $totalServices = Service::count();
         $activeServices = Service::where('is_active', true)->count();
 
         return view('admin.services.index', compact(
             'services',
+            'serviceGroups',
             'search',
             'status',
+            'groupId',
             'totalServices',
             'activeServices'
         ));
@@ -65,6 +78,7 @@ class ServiceController extends Controller
         return view('admin.services.create', [
             'fieldTypes' => ServiceField::TYPES,
             'fileTypeSpecs' => ServiceField::FILE_TYPE_SPECS,
+            'serviceGroups' => Schema::hasTable('service_groups') ? ServiceGroup::ordered()->get() : collect(),
         ]);
     }
 
@@ -81,7 +95,10 @@ class ServiceController extends Controller
             }
 
             $service = DB::transaction(function () use ($validated, $uploadedIconPath) {
+                $serviceGroupId = $this->resolveServiceGroupId($validated);
+
                 $service = Service::create([
+                    'service_group_id' => $serviceGroupId,
                     'name' => $validated['name'],
                     'slug' => Service::generateUniqueSlug($validated['name']),
                     'tagline' => $validated['tagline'] ?? null,
@@ -120,6 +137,7 @@ class ServiceController extends Controller
             'service' => $service,
             'fieldTypes' => ServiceField::TYPES,
             'fileTypeSpecs' => ServiceField::FILE_TYPE_SPECS,
+            'serviceGroups' => Schema::hasTable('service_groups') ? ServiceGroup::ordered()->get() : collect(),
         ]);
     }
 
@@ -147,7 +165,10 @@ class ServiceController extends Controller
                     $iconPath = null;
                 }
 
+                $serviceGroupId = $this->resolveServiceGroupId($validated);
+
                 $service->update([
+                    'service_group_id' => $serviceGroupId,
                     'name' => $validated['name'],
                     'slug' => Service::generateUniqueSlug($validated['name'], $service->id),
                     'tagline' => $validated['tagline'] ?? null,
@@ -218,6 +239,25 @@ class ServiceController extends Controller
         ]);
 
         return back()->with('success', 'Short tagline updated successfully.');
+    }
+
+    public function updateGroup(Request $request, Service $service)
+    {
+        $this->ensureAdmin();
+
+        $data = $request->validate([
+            'service_group_id' => ['nullable', 'integer', 'exists:service_groups,id'],
+        ]);
+
+        $groupId = ! empty($data['service_group_id']) ? (int) $data['service_group_id'] : null;
+        $service->update(['service_group_id' => $groupId]);
+
+        $groupName = $groupId ? optional(ServiceGroup::find($groupId))->name : null;
+        $message = $groupName
+            ? "Service \"{$service->name}\" moved to group \"{$groupName}\"."
+            : "Service \"{$service->name}\" moved to Ungrouped.";
+
+        return back()->with('success', $message);
     }
 
     public function updateOrder(Request $request, Service $service)
@@ -537,6 +577,8 @@ class ServiceController extends Controller
     private function validateServicePayload(Request $request): array
     {
         $rules = [
+            'service_group_id' => ['nullable', 'integer', 'exists:service_groups,id'],
+            'new_group_name' => ['nullable', 'string', 'max:255'],
             'name' => ['required', 'string', 'max:255'],
             'tagline' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
@@ -604,6 +646,32 @@ class ServiceController extends Controller
         $validated['is_active'] = $request->boolean('is_active', false);
 
         return $validated;
+    }
+
+    private function resolveServiceGroupId(array $validated): ?int
+    {
+        if (! Schema::hasTable('service_groups') || ! Schema::hasColumn('services', 'service_group_id')) {
+            return null;
+        }
+
+        $newGroupName = isset($validated['new_group_name']) ? trim((string) $validated['new_group_name']) : '';
+        if ($newGroupName !== '') {
+            $existing = ServiceGroup::whereRaw('LOWER(name) = ?', [mb_strtolower($newGroupName)])->first();
+            if ($existing) {
+                return (int) $existing->id;
+            }
+
+            $created = ServiceGroup::create([
+                'name' => $newGroupName,
+                'slug' => ServiceGroup::generateUniqueSlug($newGroupName),
+                'sort_order' => ((int) ServiceGroup::max('sort_order')) + 1,
+                'created_by' => auth()->id(),
+            ]);
+
+            return (int) $created->id;
+        }
+
+        return ! empty($validated['service_group_id']) ? (int) $validated['service_group_id'] : null;
     }
 
     private function syncFields(Service $service, array $submittedFields): void

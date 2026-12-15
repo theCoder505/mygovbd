@@ -111,13 +111,133 @@
             </div>
         </div>
 
+        <div class="p-3 rounded mb-4 light-surface" id="serviceGroupsPanel">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3" style="gap: 10px;">
+                <div>
+                    <h5 class="mb-0 text-dark"><i class="fas fa-folder-open text-primary mr-2"></i>Service Groups</h5>
+                    <small class="text-muted">Create groups, rename them anytime, and organize services in both admin &amp; user views.</small>
+                </div>
+                <form action="{{ route('admin.service-groups.store') }}" method="POST" class="d-flex flex-wrap align-items-center" style="gap: 8px;">
+                    @csrf
+                    <input type="text"
+                           name="name"
+                           value="{{ old('name') }}"
+                           class="form-control form-control-sm"
+                           style="min-width: 220px;"
+                           placeholder="New group name (e.g. NID Services)"
+                           required>
+                    <button type="submit" class="btn btn-sm btn-primary">
+                        <i class="fa fa-plus mr-1"></i> Create Group
+                    </button>
+                </form>
+            </div>
+
+            @if (isset($serviceGroups) && $serviceGroups->count() > 0)
+                <div class="d-flex flex-column" style="gap: 8px;">
+                    @foreach ($serviceGroups as $group)
+                        <div class="d-flex flex-wrap justify-content-between align-items-center p-2 px-3 rounded bg-white"
+                             style="border: 1px solid #e2e8f0; gap: 10px;">
+                            <div class="d-flex align-items-center flex-wrap" style="gap: 10px; flex: 1; min-width: 220px;">
+                                <div class="group-name-display d-flex align-items-center flex-wrap" id="groupDisplay{{ $group->id }}" style="gap: 8px;">
+                                    <i class="fas fa-folder text-primary"></i>
+                                    <span class="font-weight-bold text-dark">{{ $group->name }}</span>
+                                    <span class="badge badge-secondary">{{ $group->services_count }} {{ \Illuminate\Support\Str::plural('service', $group->services_count) }}</span>
+                                    <button type="button"
+                                            class="btn btn-xs btn-outline-secondary py-0 px-2 btn-toggle-group-edit"
+                                            data-group-id="{{ $group->id }}"
+                                            title="Rename group">
+                                        <i class="fa fa-pen" style="font-size: 11px;"></i> Rename
+                                    </button>
+                                </div>
+
+                                <form action="{{ route('admin.service-groups.update', $group->id) }}"
+                                      method="POST"
+                                      class="group-name-edit-form align-items-center"
+                                      id="groupEditForm{{ $group->id }}"
+                                      style="display: none; gap: 6px;">
+                                    @csrf
+                                    @method('PATCH')
+                                    <input type="text"
+                                           name="name"
+                                           value="{{ $group->name }}"
+                                           class="form-control form-control-sm"
+                                           style="min-width: 190px; height: 30px;"
+                                           required>
+                                    <button type="submit" class="btn btn-sm btn-primary py-0 px-2" style="height: 30px;" title="Save Group Name">
+                                        <i class="fa fa-check"></i> Save
+                                    </button>
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-secondary py-0 px-2 btn-cancel-group-edit"
+                                            data-group-id="{{ $group->id }}"
+                                            style="height: 30px;"
+                                            title="Cancel">
+                                        &times;
+                                    </button>
+                                </form>
+                            </div>
+
+                            <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
+                                @if ($serviceGroups->count() > 1)
+                                    <form action="{{ route('admin.service-groups.update-order', $group->id) }}" method="POST" class="d-inline">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="direction" value="up">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary btn-move-group-up" title="Move Up" {{ $loop->first ? 'disabled' : '' }}>
+                                            <i class="fa fa-arrow-up"></i>
+                                        </button>
+                                    </form>
+                                    <form action="{{ route('admin.service-groups.update-order', $group->id) }}" method="POST" class="d-inline">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="direction" value="down">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary btn-move-group-down" title="Move Down" {{ $loop->last ? 'disabled' : '' }}>
+                                            <i class="fa fa-arrow-down"></i>
+                                        </button>
+                                    </form>
+                                @endif
+                                <a href="{{ route('admin.services.create', ['group_id' => $group->id]) }}"
+                                   class="btn btn-sm btn-outline-primary">
+                                    <i class="fa fa-plus mr-1"></i> Add Service
+                                </a>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger btn-delete-group"
+                                        data-toggle="modal"
+                                        data-target="#deleteGroupModal"
+                                        data-url="{{ route('admin.service-groups.destroy', $group->id) }}"
+                                        data-name="{{ $group->name }}"
+                                        data-services="{{ $group->services_count }}">
+                                    <i class="fa fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @else
+                <div class="text-muted small">
+                    No service groups created yet. Create a group above and assign services to organize them for users.
+                </div>
+            @endif
+        </div>
+
         <form method="GET" action="{{ route('admin.services.index') }}" class="row align-items-end mb-3">
-            <div class="col-md-6 mb-2">
+            <div class="col-md-4 mb-2">
                 <label class="form-label text-dark">Search</label>
                 <input type="text" name="search" value="{{ $search }}" class="form-control"
                        placeholder="Search by service name or tagline...">
             </div>
             <div class="col-md-3 mb-2">
+                <label class="form-label text-dark">Group</label>
+                <select name="group_id" class="form-control">
+                    <option value="">All Groups</option>
+                    <option value="ungrouped" @selected((string) ($groupId ?? '') === 'ungrouped')>Ungrouped</option>
+                    @foreach ($serviceGroups ?? [] as $group)
+                        <option value="{{ $group->id }}" @selected((string) ($groupId ?? '') === (string) $group->id)>
+                            {{ $group->name }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-2 mb-2">
                 <label class="form-label text-dark">Status</label>
                 <select name="status" class="form-control">
                     <option value="">All Status</option>
@@ -127,7 +247,7 @@
             </div>
             <div class="col-md-3 mb-2 d-flex" style="gap: 8px;">
                 <button type="submit" class="btn btn-primary flex-fill">Filter</button>
-                @if ($search !== '' || $status)
+                @if ($search !== '' || $status || ($groupId ?? '') !== '')
                     <a href="{{ route('admin.services.index') }}" class="btn btn-outline-secondary">Reset</a>
                 @endif
             </div>
@@ -155,6 +275,7 @@
                     <tr>
                         <th style="width: 64px;">Order</th>
                         <th>Service</th>
+                        <th>Group</th>
                         <th>Price (TK)</th>
                         <th>Fields</th>
                         <th>Submissions</th>
@@ -222,6 +343,23 @@
                                 </div>
                             </td>
                             <td>
+                                <form action="{{ route('admin.services.update-group', $service->id) }}" method="POST" class="mb-0">
+                                    @csrf
+                                    @method('PATCH')
+                                    <select name="service_group_id"
+                                            class="form-control form-control-sm"
+                                            style="min-width: 150px;"
+                                            onchange="this.form.submit()">
+                                        <option value="">-- Ungrouped --</option>
+                                        @foreach ($serviceGroups ?? [] as $group)
+                                            <option value="{{ $group->id }}" @selected((int) $service->service_group_id === (int) $group->id)>
+                                                {{ $group->name }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </form>
+                            </td>
+                            <td>
                                 <span class="badge badge-info px-2 py-1">
                                     {{ number_format($service->price, 2) }} TK
                                 </span>
@@ -273,8 +411,8 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-5">
-                                No dynamic services created yet. Click <strong>Create New Service</strong> to build your first form!
+                            <td colspan="8" class="text-center text-muted py-5">
+                                No dynamic services found. Click <strong>Create New Service</strong> to build your first form!
                             </td>
                         </tr>
                     @endforelse
@@ -312,6 +450,34 @@
                     @csrf
                     @method('DELETE')
                     <button type="submit" class="btn btn-danger">Yes, Delete Service</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Group Confirmation Modal -->
+<div class="modal fade" id="deleteGroupModal" tabindex="-1" role="dialog" aria-labelledby="deleteGroupModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content text-dark">
+            <div class="modal-header">
+                <h5 class="modal-title text-dark" id="deleteGroupModalLabel">
+                    <i class="fa fa-exclamation-triangle text-danger mr-2"></i>Confirm Delete Group
+                </h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">Are you sure you want to delete service group <strong id="deleteGroupName"></strong>?</p>
+                <p class="text-muted small mb-0" id="deleteGroupWarning"></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                <form id="deleteGroupForm" method="POST" action="">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-danger">Yes, Delete Group</button>
                 </form>
             </div>
         </div>
@@ -371,6 +537,33 @@
         const id = $(this).data('service-id');
         $('#taglineEditForm' + id).hide();
         $('#taglineDisplay' + id).addClass('d-flex').show();
+    });
+
+    $(document).on('click', '.btn-toggle-group-edit', function () {
+        const id = $(this).data('group-id');
+        $('#groupDisplay' + id).removeClass('d-flex').hide();
+        $('#groupEditForm' + id).css('display', 'flex');
+        $('#groupEditForm' + id + ' input[name="name"]').focus().select();
+    });
+
+    $(document).on('click', '.btn-cancel-group-edit', function () {
+        const id = $(this).data('group-id');
+        $('#groupEditForm' + id).hide();
+        $('#groupDisplay' + id).addClass('d-flex').show();
+    });
+
+    $(document).on('click', '.btn-delete-group', function () {
+        const url = $(this).data('url');
+        const name = $(this).data('name');
+        const servicesCount = parseInt($(this).data('services'), 10) || 0;
+
+        $('#deleteGroupForm').attr('action', url);
+        $('#deleteGroupName').text('"' + name + '"');
+        if (servicesCount > 0) {
+            $('#deleteGroupWarning').text('The ' + servicesCount + ' service(s) inside this group will not be deleted; they will become ungrouped.');
+        } else {
+            $('#deleteGroupWarning').text('This empty group will be removed.');
+        }
     });
 
     (function () {

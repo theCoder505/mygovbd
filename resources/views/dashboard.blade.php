@@ -250,46 +250,53 @@
                 </div>
             </div>
 
-            @if ($allDashboardServices->count() > 0)
+            @php
+                $dashboardServiceGroups = \Illuminate\Support\Facades\Schema::hasTable('service_groups')
+                    && \Illuminate\Support\Facades\Schema::hasColumn('services', 'service_group_id')
+                    ? \App\Models\ServiceGroup::ordered()
+                        ->with(['services' => fn ($q) => $q->ordered()])
+                        ->get()
+                        ->filter(fn ($group) => $group->services->isNotEmpty())
+                        ->values()
+                    : collect();
+                $ungroupedDashboardServices = $allDashboardServices
+                    ->filter(fn ($svc) => empty($svc->service_group_id))
+                    ->values();
+            @endphp
+
+            @foreach ($dashboardServiceGroups as $dashboardGroup)
+                <div class="row mb-4">
+                    <div class="col-12">
+                        <div class="card shadow-sm border-0">
+                            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                                <h4 class="mb-0 text-white"><i class="fas fa-folder-open mr-2"></i>{{ $dashboardGroup->name }}</h4>
+                                <span class="badge badge-secondary">{{ $dashboardGroup->services->count() }} {{ \Illuminate\Support\Str::plural('service', $dashboardGroup->services->count()) }}</span>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    @foreach ($dashboardGroup->services as $svc)
+                                        @include('services._dashboard-service-card', ['svc' => $svc])
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endforeach
+
+            @if ($ungroupedDashboardServices->count() > 0)
             <div class="row mb-4">
                 <div class="col-12">
                     <div class="card shadow-sm border-0">
                         <div class="card-header bg-dark text-white">
-                            <h4 class="mb-0 text-white"><i class="fas fa-concierge-bell mr-2"></i>Available Services</h4>
+                            <h4 class="mb-0 text-white">
+                                <i class="fas fa-concierge-bell mr-2"></i>{{ $dashboardServiceGroups->isNotEmpty() ? 'Other Services' : 'Available Services' }}
+                            </h4>
                         </div>
                         <div class="card-body">
                             <div class="row">
-                                @foreach ($allDashboardServices as $svc)
-                                    <div class="col-md-4 mb-3">
-                                        <div class="p-3 rounded h-100 d-flex flex-column justify-content-between" style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12);">
-                                            <div class="d-flex align-items-center mb-2" style="gap: 12px;">
-                                                @if ($svc->icon_path)
-                                                    <img src="{{ service_media_url($svc->icon_path) }}" alt="{{ $svc->name }}" style="width: 42px; height: 42px; object-fit: cover; border-radius: 8px;">
-                                                @else
-                                                    <span class="d-inline-flex align-items-center justify-content-center rounded" style="width: 42px; height: 42px; background: rgba(89,105,255,0.2); color: #8ea0ff; border: 1px solid rgba(89,105,255,0.35);">
-                                                        <i class="fa fa-layer-group"></i>
-                                                    </span>
-                                                @endif
-                                                <div style="flex: 1; min-width: 0;">
-                                                    <div class="font-weight-bold text-white d-flex align-items-center" style="gap: 6px;">
-                                                        <span class="text-truncate">{{ $svc->name }}</span>
-                                                        @if (!$svc->is_active)
-                                                            <span class="badge badge-danger">Disabled</span>
-                                                        @endif
-                                                    </div>
-                                                    @if ($svc->tagline)
-                                                        <small class="text-muted d-block text-truncate">{{ $svc->tagline }}</small>
-                                                    @endif
-                                                </div>
-                                            </div>
-                                            <div class="d-flex justify-content-between align-items-center mt-2">
-                                                <span class="badge badge-info">{{ number_format($svc->price, 2) }} TK</span>
-                                                <a href="{{ route('services.show', $svc->slug) }}" class="btn btn-sm {{ $svc->is_active ? 'btn-primary' : 'btn-outline-secondary' }}">
-                                                    {{ $svc->is_active ? 'Apply / View Results' : 'View Notice / Results' }}
-                                                </a>
-                                            </div>
-                                        </div>
-                                    </div>
+                                @foreach ($ungroupedDashboardServices as $svc)
+                                    @include('services._dashboard-service-card', ['svc' => $svc])
                                 @endforeach
                             </div>
                         </div>

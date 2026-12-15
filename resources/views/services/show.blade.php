@@ -135,7 +135,14 @@
                         </span>
                     @endif
                     <div>
-                        <h3 class="mb-1 text-dark">{{ $service->name }}</h3>
+                        <div class="d-flex flex-wrap align-items-center" style="gap: 8px;">
+                            <h3 class="mb-1 text-dark">{{ $service->name }}</h3>
+                            @if ($service->group)
+                                <span class="badge badge-primary px-2 py-1" style="font-size: 11px;">
+                                    <i class="fa fa-folder mr-1"></i>{{ $service->group->name }}
+                                </span>
+                            @endif
+                        </div>
                         @if ($service->tagline)
                             <p class="text-muted mb-0">{{ $service->tagline }}</p>
                         @endif

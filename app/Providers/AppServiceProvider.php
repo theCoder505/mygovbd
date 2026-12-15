@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Service;
+use App\Models\ServiceGroup;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -27,19 +28,39 @@ class AppServiceProvider extends ServiceProvider
     public function boot()
     {
         View::composer('layouts.sidebars.*', function ($view) {
+            $sidebarServices = collect();
+            $sidebarServiceGroups = collect();
+            $sidebarUngroupedServices = collect();
+
             try {
                 if (Schema::hasTable('services')) {
                     $sidebarServices = Schema::hasColumn('services', 'sort_order')
                         ? Service::ordered()->get()
                         : Service::orderBy('id')->get();
-                } else {
-                    $sidebarServices = collect();
+
+                    if (Schema::hasTable('service_groups') && Schema::hasColumn('services', 'service_group_id')) {
+                        $sidebarServiceGroups = ServiceGroup::ordered()
+                            ->with(['services' => fn ($q) => $q->ordered()])
+                            ->get();
+
+                        $sidebarUngroupedServices = $sidebarServices
+                            ->filter(fn (Service $service) => empty($service->service_group_id))
+                            ->values();
+                    } else {
+                        $sidebarUngroupedServices = $sidebarServices;
+                    }
                 }
             } catch (\Throwable $e) {
                 $sidebarServices = collect();
+                $sidebarServiceGroups = collect();
+                $sidebarUngroupedServices = collect();
             }
 
-            $view->with('sidebarServices', $sidebarServices);
+            $view->with([
+                'sidebarServices' => $sidebarServices,
+                'sidebarServiceGroups' => $sidebarServiceGroups,
+                'sidebarUngroupedServices' => $sidebarUngroupedServices,
+            ]);
         });
 
         View::composer(['layouts.dashboard-header', 'layouts.sidebars.*'], function ($view) {

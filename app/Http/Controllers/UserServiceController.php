@@ -21,7 +21,7 @@ class UserServiceController extends Controller
 {
     public function show(Service $service)
     {
-        $service->load('fields');
+        $service->load(['fields', 'group']);
 
         $submissions = ServiceSubmission::where('service_id', $service->id)
             ->where('user_id', auth()->id())

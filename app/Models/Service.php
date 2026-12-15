@@ -37,6 +37,7 @@ class Service extends Model
     }
 
     protected $fillable = [
+        'service_group_id',
         'name',
         'slug',
         'tagline',
@@ -50,10 +51,16 @@ class Service extends Model
     ];
 
     protected $casts = [
+        'service_group_id' => 'integer',
         'price' => 'decimal:2',
         'is_active' => 'boolean',
         'sort_order' => 'integer',
     ];
+
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(ServiceGroup::class, 'service_group_id');
+    }
 
     public function scopeOrdered($query)
     {

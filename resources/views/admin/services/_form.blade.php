@@ -46,6 +46,38 @@
 
 <div class="row">
     <div class="col-md-6 mb-3">
+        <label class="form-label text-dark">Service Group</label>
+        <select name="service_group_id"
+                id="serviceGroupSelect"
+                class="form-control @error('service_group_id') is-invalid @enderror">
+            <option value="">-- No Group (Ungrouped) --</option>
+            @foreach ($serviceGroups ?? [] as $group)
+                <option value="{{ $group->id }}"
+                    @selected((string) old('service_group_id', $service->service_group_id ?? request('group_id')) === (string) $group->id)>
+                    {{ $group->name }}
+                </option>
+            @endforeach
+        </select>
+        <small class="text-muted">Group services together in the sidebar and user dashboard.</small>
+        @error('service_group_id')
+            <div class="invalid-feedback d-block">{{ $message }}</div>
+        @enderror
+    </div>
+
+    <div class="col-md-6 mb-3">
+        <label class="form-label text-dark">Or Create New Group (Optional)</label>
+        <input type="text"
+               name="new_group_name"
+               class="form-control @error('new_group_name') is-invalid @enderror"
+               value="{{ old('new_group_name') }}"
+               placeholder="Type a new group name to create & assign...">
+        <small class="text-muted">Leave blank to use the selected group above.</small>
+        @error('new_group_name')
+            <div class="invalid-feedback d-block">{{ $message }}</div>
+        @enderror
+    </div>
+
+    <div class="col-md-6 mb-3">
         <label class="form-label text-dark">Service Name <span class="text-danger">*</span></label>
         <input type="text"
                name="name"
