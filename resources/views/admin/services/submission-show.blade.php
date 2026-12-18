@@ -161,59 +161,127 @@
         </div>
 
         <div class="card shadow-sm border-0">
-            <div class="card-header">
-                <h5 class="mb-0 text-dark"><i class="fa fa-check-circle text-success mr-2"></i>Review &amp; Submit Result</h5>
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center" style="gap: 8px;">
+                @if ($submission->status === 'Cancelled')
+                    <h5 class="mb-0 text-danger"><i class="fa fa-ban mr-2"></i>Result Cancelled (Permanent)</h5>
+                @elseif ($submission->status === 'Completed')
+                    <h5 class="mb-0 text-success"><i class="fa fa-check-circle mr-2"></i>Submitted Result</h5>
+                    <button type="button"
+                            class="btn btn-sm btn-outline-primary"
+                            data-toggle="modal"
+                            data-target="#editStatusModal">
+                        <i class="fa fa-edit mr-1"></i> Edit Status
+                    </button>
+                @else
+                    <h5 class="mb-0 text-dark"><i class="fa fa-check-circle text-success mr-2"></i>Review &amp; Submit Result</h5>
+                @endif
             </div>
             <div class="card-body p-4">
-                <form action="{{ route('admin.services.submissions.update', [$service->id, $submission->id]) }}"
-                      method="POST"
-                      enctype="multipart/form-data">
-                    @csrf
-                    @method('PUT')
-
-                    <div class="mb-3">
-                        <label class="form-label text-dark">Result / Admin Note (Visible to User)</label>
-                        <textarea name="admin_note"
-                                  rows="4"
-                                  class="form-control"
-                                  placeholder="Enter verification result, remarks, or instructions for the user...">{{ old('admin_note', $submission->admin_note) }}</textarea>
+                @if ($submission->status === 'Cancelled')
+                    <div class="p-3 rounded" style="background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;">
+                        <div class="font-weight-bold mb-1">
+                            <i class="fa fa-lock mr-1"></i> This result is permanently cancelled.
+                        </div>
+                        <div class="small">
+                            Status cannot be changed once cancelled.
+                            @if ((float) $submission->amount_charged > 0)
+                                The charged amount of <strong>{{ number_format((float) $submission->amount_charged, 2) }} TK</strong>
+                                {{ $submission->refunded_at ? 'has been refunded to the user wallet.' : 'is refunded on cancellation.' }}
+                            @endif
+                        </div>
                     </div>
 
-                    <div class="mb-3">
-                        <label class="form-label text-dark">Attach Result File (Optional, Max 5MB)</label>
-                        <input type="file"
-                               name="result_file"
-                               id="resultFileInput"
-                               class="form-control"
-                               accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx">
-                        <small class="text-muted">Supports Image, PDF, Word, or Excel (max 5MB).</small>
-                        <div id="resultFileError" class="text-danger small mt-1" style="display:none;"></div>
-                        <div id="resultImagePreviewWrap" class="mt-2" style="display:none;">
-                            <img id="resultImagePreview" src="" alt="Preview" style="max-height: 150px; border-radius: 6px; border: 1px solid #cbd5e1;">
+                    @if ($submission->admin_note || $submission->result_file_path)
+                        <div class="mt-3 p-3 rounded light-surface">
+                            @if ($submission->admin_note)
+                                <div class="small text-muted mb-1">Saved Admin Note</div>
+                                <div class="text-dark mb-2" style="white-space: pre-wrap;">{{ $submission->admin_note }}</div>
+                            @endif
+                            @if ($submission->result_file_path)
+                                <div class="small text-muted mb-1">Saved Result File</div>
+                                @include('services._file-preview', [
+                                    'path' => $submission->result_file_path,
+                                    'ext' => pathinfo($submission->result_file_name ?: $submission->result_file_path, PATHINFO_EXTENSION),
+                                    'maxHeight' => '180px',
+                                ])
+                            @endif
                         </div>
-
+                    @endif
+                @elseif ($submission->status === 'Completed')
+                    <div class="p-3 rounded" style="background: #ecfdf5; border: 1px solid #a7f3d0;">
+                        <div class="small text-success font-weight-bold mb-2">
+                            <i class="fa fa-check-circle mr-1"></i> Marked as Completed
+                        </div>
+                        @if ($submission->admin_note)
+                            <div class="text-dark mb-2" style="white-space: pre-wrap;">{{ $submission->admin_note }}</div>
+                        @endif
                         @if ($submission->result_file_path)
-                            <div class="mt-2 p-2 rounded light-surface">
-                                <div class="small text-muted mb-2">Current Result File</div>
-                                <div class="mb-2">
-                                    @include('services._file-preview', [
-                                        'path' => $submission->result_file_path,
-                                        'ext' => pathinfo($submission->result_file_name ?: $submission->result_file_path, PATHINFO_EXTENSION),
-                                        'maxHeight' => '180px',
-                                    ])
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="remove_result_file" value="1" id="removeResultFile">
-                                    <label class="form-check-label text-danger small" for="removeResultFile">Remove existing result file</label>
-                                </div>
+                            <div class="mt-2">
+                                @include('services._file-preview', [
+                                    'path' => $submission->result_file_path,
+                                    'ext' => pathinfo($submission->result_file_name ?: $submission->result_file_path, PATHINFO_EXTENSION),
+                                    'maxHeight' => '220px',
+                                ])
                             </div>
                         @endif
+                        @if (!$submission->admin_note && !$submission->result_file_path)
+                            <div class="small text-muted">No admin note or result file attached.</div>
+                        @endif
                     </div>
+                    <div class="small text-muted mt-3">
+                        Need to reopen or update this submission? Click <strong>Edit Status</strong> above to change the status.
+                    </div>
+                @else
+                    <form action="{{ route('admin.services.submissions.update', [$service->id, $submission->id]) }}"
+                          method="POST"
+                          enctype="multipart/form-data">
+                        @csrf
+                        @method('PUT')
 
-                    <button type="submit" class="btn btn-success btn-block">
-                        <i class="fa fa-save mr-1"></i> Save &amp; Update Result
-                    </button>
-                </form>
+                        <div class="mb-3">
+                            <label class="form-label text-dark">Result / Admin Note (Visible to User)</label>
+                            <textarea name="admin_note"
+                                      rows="4"
+                                      class="form-control"
+                                      placeholder="Enter verification result, remarks, or instructions for the user...">{{ old('admin_note', $submission->admin_note) }}</textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label text-dark">Attach Result File (Optional, Max 5MB)</label>
+                            <input type="file"
+                                   name="result_file"
+                                   id="resultFileInput"
+                                   class="form-control"
+                                   accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx">
+                            <small class="text-muted">Supports Image, PDF, Word, or Excel (max 5MB).</small>
+                            <div id="resultFileError" class="text-danger small mt-1" style="display:none;"></div>
+                            <div id="resultImagePreviewWrap" class="mt-2" style="display:none;">
+                                <img id="resultImagePreview" src="" alt="Preview" style="max-height: 150px; border-radius: 6px; border: 1px solid #cbd5e1;">
+                            </div>
+
+                            @if ($submission->result_file_path)
+                                <div class="mt-2 p-2 rounded light-surface">
+                                    <div class="small text-muted mb-2">Current Result File</div>
+                                    <div class="mb-2">
+                                        @include('services._file-preview', [
+                                            'path' => $submission->result_file_path,
+                                            'ext' => pathinfo($submission->result_file_name ?: $submission->result_file_path, PATHINFO_EXTENSION),
+                                            'maxHeight' => '180px',
+                                        ])
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="remove_result_file" value="1" id="removeResultFile">
+                                        <label class="form-check-label text-danger small" for="removeResultFile">Remove existing result file</label>
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
+
+                        <button type="submit" class="btn btn-success btn-block">
+                            <i class="fa fa-save mr-1"></i> Save &amp; Update Result
+                        </button>
+                    </form>
+                @endif
             </div>
         </div>
     </div>
@@ -259,7 +327,7 @@
                 </button>
             </div>
             <div class="modal-body">
-                Are you sure you want to cancel this result?
+                Are you sure you want to cancel this result? <strong>Once cancelled, this cannot be undone.</strong>
                 @if ((float) $submission->amount_charged > 0 && is_null($submission->refunded_at))
                     <p class="text-muted small mb-0 mt-2">
                         The ordered fee of <strong>{{ number_format((float) $submission->amount_charged, 2) }} TK</strong> will be returned to the user wallet.
@@ -277,10 +345,71 @@
         </div>
     </div>
 </div>
+
+@if ($submission->status === 'Completed')
+    <!-- Edit Status Modal -->
+    <div class="modal fade" id="editStatusModal" tabindex="-1" role="dialog" aria-labelledby="editStatusModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content text-dark">
+                <form method="POST" action="{{ route('admin.services.submissions.update-status', [$service->id, $submission->id]) }}">
+                    @csrf
+                    @method('PATCH')
+                    <div class="modal-header">
+                        <h5 class="modal-title text-dark" id="editStatusModalLabel">
+                            <i class="fa fa-edit text-primary mr-2"></i>Change Submission Status
+                        </h5>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="editStatusSelect" class="form-label text-dark font-weight-bold">Select New Status</label>
+                            <select name="status" id="editStatusSelect" class="form-control" required>
+                                @foreach ($statuses as $st)
+                                    <option value="{{ $st }}" @selected($submission->status === $st)>{{ $st }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div id="editStatusCancelWarning" class="p-2 px-3 rounded small" style="display: none; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;">
+                            <strong>Warning:</strong> Cancelling is permanent and cannot be undone.
+                            @if ((float) $submission->amount_charged > 0 && is_null($submission->refunded_at))
+                                The charged fee of <strong>{{ number_format((float) $submission->amount_charged, 2) }} TK</strong> will be refunded to the user's wallet.
+                            @endif
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" id="editStatusSubmitBtn" class="btn btn-primary">
+                            <i class="fa fa-save mr-1"></i> Update Status
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+@endif
 @endsection
 
 @section('javascript')
 <script>
+    const editStatusSelect = document.getElementById('editStatusSelect');
+    const editStatusCancelWarning = document.getElementById('editStatusCancelWarning');
+    const editStatusSubmitBtn = document.getElementById('editStatusSubmitBtn');
+    if (editStatusSelect && editStatusCancelWarning) {
+        function syncEditStatusWarning() {
+            const isCancel = editStatusSelect.value === 'Cancelled';
+            editStatusCancelWarning.style.display = isCancel ? 'block' : 'none';
+            if (editStatusSubmitBtn) {
+                editStatusSubmitBtn.className = isCancel ? 'btn btn-warning' : 'btn btn-primary';
+                editStatusSubmitBtn.innerHTML = isCancel
+                    ? '<i class="fa fa-ban mr-1"></i> Cancel &amp; Refund'
+                    : '<i class="fa fa-save mr-1"></i> Update Status';
+            }
+        }
+        editStatusSelect.addEventListener('change', syncEditStatusWarning);
+        syncEditStatusWarning();
+    }
     const resultFileInput = document.getElementById('resultFileInput');
     const resultFileError = document.getElementById('resultFileError');
     const resultImagePreviewWrap = document.getElementById('resultImagePreviewWrap');

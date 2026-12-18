@@ -654,6 +654,18 @@ class ServiceController extends Controller
         $this->ensureAdmin();
         abort_unless($submission->service_id === $service->id, 404);
 
+        if ($submission->status === 'Cancelled') {
+            return redirect()
+                ->route('admin.services.submissions.show', [$service->id, $submission->id])
+                ->with('error', 'This result is permanently cancelled and cannot be modified because the funds have been refunded.');
+        }
+
+        if ($submission->status === 'Completed') {
+            return redirect()
+                ->route('admin.services.submissions.show', [$service->id, $submission->id])
+                ->with('error', 'Completed results cannot be edited directly. Use Edit Status to change the status first.');
+        }
+
         $data = $request->validate([
             'status' => ['nullable', Rule::in(ServiceSubmission::STATUSES)],
             'admin_note' => ['nullable', 'string', 'max:5000'],
@@ -661,7 +673,7 @@ class ServiceController extends Controller
             'remove_result_file' => ['nullable', 'boolean'],
         ]);
 
-        $targetStatus = $data['status'] ?? ($submission->status === 'Cancelled' ? 'Cancelled' : 'Completed');
+        $targetStatus = $data['status'] ?? 'Completed';
 
         $newResultPath = null;
         $newResultName = $submission->result_file_name;
@@ -703,11 +715,13 @@ class ServiceController extends Controller
                 $updatePayload['result_file_name'] = $newResultName;
             }
 
-            $submission->update($updatePayload);
-
-            if ($targetStatus === 'Cancelled') {
-                $submission->refundToUser();
-            }
+            $refunded = false;
+            DB::transaction(function () use ($submission, $updatePayload, $targetStatus, &$refunded) {
+                if ($targetStatus === 'Cancelled') {
+                    $refunded = $submission->refundToUser();
+                }
+                $submission->update($updatePayload);
+            });
 
             if ($oldResultToDelete && Storage::disk('public')->exists($oldResultToDelete)) {
                 Storage::disk('public')->delete($oldResultToDelete);
@@ -724,9 +738,13 @@ class ServiceController extends Controller
                 }
             }
 
+            $msg = $targetStatus === 'Cancelled' && $refunded
+                ? 'Result cancelled and ' . number_format((float) $submission->amount_charged, 2) . ' TK refunded to user.'
+                : 'Submission review & result saved successfully.';
+
             return redirect()
                 ->route('admin.services.submissions.show', [$service->id, $submission->id])
-                ->with('success', 'Submission review & result saved successfully.');
+                ->with('success', $msg);
         } catch (\Throwable $e) {
             if ($newResultPath && $newResultPath !== '' && Storage::disk('public')->exists($newResultPath)) {
                 Storage::disk('public')->delete($newResultPath);
@@ -734,6 +752,55 @@ class ServiceController extends Controller
 
             throw $e;
         }
+    }
+
+    public function updateSubmissionStatus(Request $request, Service $service, ServiceSubmission $submission)
+    {
+        $this->ensureAdmin();
+        abort_unless($submission->service_id === $service->id, 404);
+
+        if ($submission->status === 'Cancelled') {
+            return back()->with('error', 'Cancelled results are permanent and cannot be changed because funds have already been refunded.');
+        }
+
+        $data = $request->validate([
+            'status' => ['required', Rule::in(ServiceSubmission::STATUSES)],
+        ]);
+
+        $newStatus = $data['status'];
+        $previousStatus = (string) $submission->status;
+        $refunded = false;
+
+        DB::transaction(function () use ($submission, $newStatus, &$refunded) {
+            if ($newStatus === 'Cancelled') {
+                $refunded = $submission->refundToUser();
+            }
+
+            $submission->update([
+                'status' => $newStatus,
+                'reviewed_by' => auth()->id(),
+                'reviewed_at' => now(),
+            ]);
+        });
+
+        if ($previousStatus !== $newStatus && Schema::hasTable('notifications')) {
+            $submission->loadMissing(['service', 'user', 'reviewer']);
+            if ($submission->user) {
+                $submission->user->notify(new ServiceSubmissionAcceptedNotification($submission));
+            }
+        }
+
+        if ($newStatus === 'Cancelled') {
+            $msg = $refunded
+                ? 'Result cancelled and ' . number_format((float) $submission->amount_charged, 2) . ' TK refunded to user.'
+                : 'Result cancelled permanently.';
+        } else {
+            $msg = "Submission status updated to {$newStatus}.";
+        }
+
+        return redirect()
+            ->route('admin.services.submissions.show', [$service->id, $submission->id])
+            ->with('success', $msg);
     }
 
     public function cancelSubmission(Service $service, ServiceSubmission $submission)

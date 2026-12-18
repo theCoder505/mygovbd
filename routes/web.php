@@ -145,6 +145,7 @@ Route::group(['middleware' => 'auth'], function () {
         Route::get('/{service}/submissions/{submission}/pdf', [\App\Http\Controllers\Admin\ServiceController::class, 'downloadSubmissionPdf'])->name('submissions.pdf');
         Route::get('/{service}/submissions/{submission}', [\App\Http\Controllers\Admin\ServiceController::class, 'showSubmission'])->name('submissions.show');
         Route::put('/{service}/submissions/{submission}', [\App\Http\Controllers\Admin\ServiceController::class, 'updateSubmission'])->name('submissions.update');
+        Route::patch('/{service}/submissions/{submission}/status', [\App\Http\Controllers\Admin\ServiceController::class, 'updateSubmissionStatus'])->name('submissions.update-status');
         Route::patch('/{service}/submissions/{submission}/cancel', [\App\Http\Controllers\Admin\ServiceController::class, 'cancelSubmission'])->name('submissions.cancel');
         Route::delete('/{service}/submissions/{submission}', [\App\Http\Controllers\Admin\ServiceController::class, 'destroySubmission'])->name('submissions.destroy');
     });
