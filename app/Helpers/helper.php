@@ -125,6 +125,11 @@ if (!function_exists('service_media_url')) {
         }
 
         $normalized = ltrim(str_replace('\\', '/', $path), '/');
+        if (str_starts_with($normalized, 'storage/')) {
+            $normalized = substr($normalized, strlen('storage/'));
+        } elseif (str_starts_with($normalized, 'public/')) {
+            $normalized = substr($normalized, strlen('public/'));
+        }
 
         return route('service.media', ['path' => $normalized]);
     }

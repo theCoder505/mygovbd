@@ -405,6 +405,114 @@ class ServiceController extends Controller
             ->with('success', "Service \"{$serviceName}\" has been deleted.");
     }
 
+    public function allSubmissions(Request $request)
+    {
+        $this->ensureAdmin();
+
+        $search = trim((string) $request->input('search'));
+        $status = (string) $request->input('status', '');
+        $serviceId = $request->filled('service_id') ? (int) $request->input('service_id') : null;
+
+        $baseQuery = ServiceSubmission::query()
+            ->when($serviceId, fn ($q) => $q->where('service_id', $serviceId))
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    if (is_numeric($search)) {
+                        $sub->orWhere('id', (int) $search);
+                    }
+                    $sub->orWhere('admin_note', 'like', "%{$search}%")
+                        ->orWhereHas('user', function ($uq) use ($search) {
+                            $uq->where('name', 'like', "%{$search}%")
+                                ->orWhere('email', 'like', "%{$search}%")
+                                ->orWhere('mobile', 'like', "%{$search}%");
+                        })
+                        ->orWhereHas('service', function ($sq) use ($search) {
+                            $sq->where('name', 'like', "%{$search}%");
+                        });
+                });
+            });
+
+        $counts = [
+            'all' => (clone $baseQuery)->count(),
+            'Pending' => (clone $baseQuery)->where('status', 'Pending')->count(),
+            'Completed' => (clone $baseQuery)->where('status', 'Completed')->count(),
+            'In Review' => (clone $baseQuery)->where('status', 'In Review')->count(),
+            'Cancelled' => (clone $baseQuery)->where('status', 'Cancelled')->count(),
+        ];
+
+        $submissions = (clone $baseQuery)
+            ->with(['user', 'service'])
+            ->when(in_array($status, ServiceSubmission::STATUSES, true), fn ($q) => $q->where('status', $status))
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+
+        $services = Service::ordered()->get(['id', 'name']);
+
+        return view('admin.services.all-submissions', [
+            'submissions' => $submissions,
+            'services' => $services,
+            'search' => $search,
+            'status' => $status,
+            'serviceId' => $serviceId,
+            'statuses' => ServiceSubmission::STATUSES,
+            'counts' => $counts,
+        ]);
+    }
+
+    public function bulkCompleteAllSubmissions(Request $request)
+    {
+        $this->ensureAdmin();
+
+        $data = $request->validate([
+            'submission_ids' => ['required', 'array', 'min:1'],
+            'submission_ids.*' => ['required', 'integer'],
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $data['submission_ids'])));
+
+        $submissions = ServiceSubmission::with(['service', 'user'])
+            ->whereIn('id', $ids)
+            ->get();
+
+        $updatedCount = 0;
+        $skippedCancelled = 0;
+
+        foreach ($submissions as $submission) {
+            if ($submission->status === 'Cancelled') {
+                $skippedCancelled++;
+                continue;
+            }
+
+            if ($submission->status !== 'Completed') {
+                $submission->update([
+                    'status' => 'Completed',
+                    'reviewed_by' => auth()->id(),
+                    'reviewed_at' => now(),
+                ]);
+                $updatedCount++;
+
+                if (Schema::hasTable('notifications') && $submission->user) {
+                    $submission->user->notify(new ServiceSubmissionAcceptedNotification($submission));
+                }
+            }
+        }
+
+        if ($updatedCount === 0 && $skippedCancelled > 0) {
+            return back()->with('error', 'Cancelled submissions cannot be marked as Completed.');
+        }
+
+        $message = $updatedCount > 0
+            ? "{$updatedCount} " . Str::plural('result', $updatedCount) . ' marked as Completed.'
+            : 'Selected submissions are already marked as Completed.';
+
+        if ($skippedCancelled > 0) {
+            $message .= " ({$skippedCancelled} cancelled submission(s) skipped.)";
+        }
+
+        return back()->with('success', $message);
+    }
+
     public function submissions(Request $request, Service $service)
     {
         $this->ensureAdmin();
@@ -566,7 +674,15 @@ class ServiceController extends Controller
         try {
             if ($request->hasFile('result_file')) {
                 $file = $request->file('result_file');
-                $newResultPath = $file->store("service-results/{$service->id}", 'public');
+                $targetDir = "service-results/{$service->id}";
+                Storage::disk('public')->makeDirectory($targetDir);
+                $newResultPath = $file->store($targetDir, 'public');
+
+                if (! is_string($newResultPath) || $newResultPath === '') {
+                    throw new \RuntimeException('Failed to store uploaded result file.');
+                }
+
+                $newResultPath = ltrim(str_replace('\\', '/', $newResultPath), '/');
                 $newResultName = $file->getClientOriginalName();
                 $oldResultToDelete = $submission->result_file_path;
             } elseif ($request->boolean('remove_result_file') && $submission->result_file_path) {

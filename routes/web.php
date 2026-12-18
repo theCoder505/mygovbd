@@ -125,6 +125,8 @@ Route::group(['middleware' => 'auth'], function () {
     });
 
     Route::prefix('admin/services')->name('admin.services.')->group(function () {
+        Route::get('/results', [\App\Http\Controllers\Admin\ServiceController::class, 'allSubmissions'])->name('results.index');
+        Route::patch('/results/bulk-complete', [\App\Http\Controllers\Admin\ServiceController::class, 'bulkCompleteAllSubmissions'])->name('results.bulk-complete');
         Route::get('/create', [\App\Http\Controllers\Admin\ServiceController::class, 'create'])->name('create');
         Route::post('/', [\App\Http\Controllers\Admin\ServiceController::class, 'store'])->name('store');
         Route::post('/toggle-all', [\App\Http\Controllers\Admin\ServiceController::class, 'toggleAll'])->name('toggle-all');

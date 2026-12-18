@@ -14,9 +14,12 @@
         <div class="row">
             @php
                 $role = auth()->user()->role;
+                $pendingServiceResultsCount = $role == 1
+                    ? \App\Models\ServiceSubmission::where('status', 'Pending')->count()
+                    : 0;
             @endphp
             @if ($role == 1)
-                <div class="col-lg-4 mb-4">
+                <div class="col-lg-3 col-md-6 mb-4">
                     <div class="card text-white h-100" >
                         <div class="card-body" style="background: #5969ff;">
                             <div class="d-flex justify-content-between align-items-center">
@@ -36,7 +39,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-lg-4 mb-4">
+                <div class="col-lg-3 col-md-6 mb-4">
                     <div class="card  text-white h-100" style="background: #ef172c;">
                         <div class="card-body" style="background: #ef172c;">
                             <div class="d-flex justify-content-between align-items-center">
@@ -75,7 +78,7 @@
                     </div>
                 </div>
             @endif
-            <div class="col-lg-{{$role==1?4:6}}  mb-4">
+            <div class="col-lg-{{$role==1?'3 col-md-6':6}}  mb-4">
                 <div class="card   text-white h-100"  style="background: #2ec551 ;">
                     <div class="card-body" style="background: #2ec551 ;">
                         <div class="d-flex justify-content-between align-items-center"  >
@@ -94,6 +97,26 @@
                     </div>
                 </div>
             </div>
+            @if ($role == 1)
+                <div class="col-lg-3 col-md-6 mb-4">
+                    <div class="card text-white h-100" style="background: #f59e0b;">
+                        <div class="card-body" style="background: #f59e0b;">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div class="me-3">
+                                    <div>
+                                        <h3 class="text-white text-capitalize">Pending Results</h3>
+                                    </div>
+                                    <div class="text-lg fw-bold">{{ $pendingServiceResultsCount }}</div>
+                                </div>
+                                <i class="fas fa-clock" style="font-size: 40px"></i>
+                            </div>
+                        </div>
+                        <div class="card-footer d-flex align-items-center justify-content-between small" style="background: #d97706;">
+                            <a class="text-white stretched-link" href="{{ route('admin.services.results.index', ['status' => 'Pending']) }}">View Pending Results</a>
+                        </div>
+                    </div>
+                </div>
+            @endif
         </div>
         @php
             $allDashboardServices = \App\Models\Service::ordered()->get();
@@ -190,10 +213,12 @@
                                     </div>
                                 </div>
                                 <div class="col-md-4 mb-2">
-                                    <div class="p-3 rounded" style="background: rgba(255, 193, 7, 0.15); border: 1px solid rgba(255, 193, 7, 0.3);">
-                                        <div class="small text-muted">Pending Submissions</div>
-                                        <h4 class="mb-0 text-warning">{{ \App\Models\ServiceSubmission::where('status', 'Pending')->count() }}</h4>
-                                    </div>
+                                    <a href="{{ route('admin.services.results.index', ['status' => 'Pending']) }}" class="text-decoration-none d-block">
+                                        <div class="p-3 rounded" style="background: rgba(255, 193, 7, 0.15); border: 1px solid rgba(255, 193, 7, 0.3);">
+                                            <div class="small text-muted">Pending Submissions</div>
+                                            <h4 class="mb-0 text-warning">{{ $pendingServiceResultsCount }}</h4>
+                                        </div>
+                                    </a>
                                 </div>
                             </div>
                         </div>

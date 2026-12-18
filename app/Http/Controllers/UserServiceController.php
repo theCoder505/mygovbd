@@ -123,7 +123,15 @@ class UserServiceController extends Controller
                     if (in_array($field->type, ['image', 'file'], true)) {
                         if ($request->hasFile("fields.{$key}")) {
                             $file = $request->file("fields.{$key}");
-                            $path = $file->store("service-submissions/{$service->id}", 'public');
+                            $targetDir = "service-submissions/{$service->id}";
+                            Storage::disk('public')->makeDirectory($targetDir);
+                            $path = $file->store($targetDir, 'public');
+
+                            if (! is_string($path) || $path === '') {
+                                throw new \RuntimeException('Failed to store uploaded file for ' . $field->label . '.');
+                            }
+
+                            $path = ltrim(str_replace('\\', '/', $path), '/');
                             $storedFiles[] = $path;
 
                             $entry['value'] = $path;
@@ -269,6 +277,12 @@ class UserServiceController extends Controller
     public function media(string $path)
     {
         $cleanPath = ltrim(str_replace('\\', '/', $path), '/');
+        if (str_starts_with($cleanPath, 'storage/')) {
+            $cleanPath = substr($cleanPath, strlen('storage/'));
+        } elseif (str_starts_with($cleanPath, 'public/')) {
+            $cleanPath = substr($cleanPath, strlen('public/'));
+        }
+
         if ($cleanPath === '' || str_contains($cleanPath, '..')) {
             abort(404);
         }
@@ -282,18 +296,46 @@ class UserServiceController extends Controller
 
         if ($isSubmissionAsset && (int) auth()->user()->role !== 1) {
             $ownsFile = ServiceSubmission::where('user_id', auth()->id())
-                ->where(function ($q) use ($cleanPath) {
-                    $q->where('result_file_path', $cleanPath)
-                        ->orWhere('form_data', 'like', '%' . str_replace('/', '\\/', $cleanPath) . '%')
-                        ->orWhere('form_data', 'like', '%' . $cleanPath . '%');
-                })
+                ->where('result_file_path', $cleanPath)
                 ->exists();
+
+            if (! $ownsFile) {
+                $userSubmissions = ServiceSubmission::where('user_id', auth()->id())
+                    ->whereNotNull('form_data')
+                    ->get(['id', 'form_data']);
+
+                foreach ($userSubmissions as $sub) {
+                    foreach (($sub->form_data ?? []) as $entry) {
+                        $val = $entry['value'] ?? null;
+                        if (! is_string($val) || $val === '') {
+                            continue;
+                        }
+                        $normalizedVal = ltrim(str_replace('\\', '/', $val), '/');
+                        if (str_starts_with($normalizedVal, 'storage/')) {
+                            $normalizedVal = substr($normalizedVal, strlen('storage/'));
+                        } elseif (str_starts_with($normalizedVal, 'public/')) {
+                            $normalizedVal = substr($normalizedVal, strlen('public/'));
+                        }
+                        if ($normalizedVal === $cleanPath) {
+                            $ownsFile = true;
+                            break 2;
+                        }
+                    }
+                }
+            }
 
             abort_unless($ownsFile, 403);
         }
 
-        abort_unless(Storage::disk('public')->exists($cleanPath), 404);
+        if (Storage::disk('public')->exists($cleanPath)) {
+            return Storage::disk('public')->response($cleanPath);
+        }
 
-        return Storage::disk('public')->response($cleanPath);
+        $publicFallback = public_path('storage/' . $cleanPath);
+        if (is_file($publicFallback) && is_readable($publicFallback)) {
+            return response()->file($publicFallback);
+        }
+
+        abort(404);
     }
 }

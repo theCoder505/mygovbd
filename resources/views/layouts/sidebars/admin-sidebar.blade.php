@@ -5,6 +5,12 @@
 
 @if (auth()->user()->role == 1)
     <li class="nav-item">
+        <a class="nav-link {{ request()->routeIs('admin.services.results.*') ? 'active' : '' }}"
+            href="{{ route('admin.services.results.index', ['status' => 'Pending']) }}">
+            <i class="fas fa-fw fa-inbox"></i>Service Results
+        </a>
+    </li>
+    <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('admin.service-groups.index') ? 'active' : '' }}"
             href="{{ route('admin.service-groups.index') }}">
             <i class="fas fa-fw fa-folder-open"></i>Manage Groups
