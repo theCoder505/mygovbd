@@ -55,6 +55,7 @@ class ServiceField extends Model
         'options',
         'allowed_file_types',
         'placeholder',
+        'reference_image_path',
         'is_required',
         'sort_order',
     ];

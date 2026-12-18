@@ -44,6 +44,7 @@ class Service extends Model
         'slug',
         'tagline',
         'description',
+        'information',
         'notification',
         'icon_path',
         'icon_class',

@@ -111,6 +111,40 @@
                 font-size: 11px;
             }
         }
+
+        .service-info-alert {
+            background: #ecfdf5;
+            border: 1px solid #86efac;
+            border-left: 4px solid #16a34a;
+            color: #14532d;
+            border-radius: 8px;
+            padding: 12px 16px;
+        }
+
+        .service-info-alert-title {
+            font-weight: 700;
+            color: #15803d;
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+
+        .field-reference-box {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 8px 10px;
+            margin-bottom: 8px;
+        }
+
+        .field-reference-box img {
+            max-width: 100%;
+            max-height: 150px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            object-fit: contain;
+            display: block;
+            cursor: pointer;
+        }
     </style>
 @endsection
 
@@ -191,6 +225,15 @@
                     </div>
                 </div>
             @endif
+
+            @if (!empty($service->information))
+                <div class="mt-3 service-info-alert" role="alert">
+                    <div class="service-info-alert-title">
+                        <i class="fa fa-info-circle mr-1"></i> Information
+                    </div>
+                    <div style="white-space: pre-wrap;">{{ $service->information }}</div>
+                </div>
+            @endif
         </div>
     </div>
 
@@ -258,6 +301,19 @@
                                         <span class="text-danger">*</span>
                                     @endif
                                 </label>
+
+                                @if (!empty($field->reference_image_path))
+                                    @php $refImgUrl = service_media_url($field->reference_image_path); @endphp
+                                    <div class="field-reference-box">
+                                        <div class="small text-muted mb-1">
+                                            <i class="fa fa-image text-info mr-1"></i>Reference Image
+                                            <a href="{{ $refImgUrl }}" target="_blank" class="ml-1 small text-primary">(Click to open full size)</a>
+                                        </div>
+                                        <a href="{{ $refImgUrl }}" target="_blank" title="Open reference image in new tab" class="d-inline-block">
+                                            <img src="{{ $refImgUrl }}" alt="{{ $field->label }} reference">
+                                        </a>
+                                    </div>
+                                @endif
 
                                 @if ($field->type === 'text')
                                     <input type="text" name="{{ $inputName }}"

@@ -1,18 +1,30 @@
 @php
     $isEdit = isset($service) && $service->exists;
 
+    $existingRefById = $isEdit
+        ? $service->fields->pluck('reference_image_path', 'id')->toArray()
+        : [];
+
     $oldFields = old('fields');
     if (is_array($oldFields)) {
-        $initialFields = collect($oldFields)->map(function ($field, $key) {
+        $initialFields = collect($oldFields)->map(function ($field, $key) use ($existingRefById) {
+            $fid = $field['id'] ?? '';
+            $refPath = ($fid !== '' && isset($existingRefById[(int) $fid]))
+                ? $existingRefById[(int) $fid]
+                : ($field['existing_reference_image'] ?? null);
+
             return [
                 'error_key' => $key,
-                'id' => $field['id'] ?? '',
+                'id' => $fid,
                 'label' => $field['label'] ?? '',
                 'type' => $field['type'] ?? 'text',
                 'placeholder' => $field['placeholder'] ?? '',
                 'is_required' => ! empty($field['is_required']) ? 1 : 0,
                 'options' => is_array($field['options'] ?? null) ? array_values($field['options']) : [],
                 'allowed_file_types' => is_array($field['allowed_file_types'] ?? null) ? array_values($field['allowed_file_types']) : [],
+                'reference_image_path' => $refPath ?: '',
+                'reference_image_url' => $refPath ? service_media_url($refPath) : '',
+                'remove_reference_image' => ! empty($field['remove_reference_image']) ? 1 : 0,
             ];
         })->values()->toArray();
     } elseif ($isEdit && $service->fields->count() > 0) {
@@ -26,6 +38,9 @@
                 'is_required' => $field->is_required ? 1 : 0,
                 'options' => is_array($field->options) ? array_values($field->options) : [],
                 'allowed_file_types' => is_array($field->allowed_file_types) ? array_values($field->allowed_file_types) : [],
+                'reference_image_path' => $field->reference_image_path ?? '',
+                'reference_image_url' => $field->reference_image_path ? service_media_url($field->reference_image_path) : '',
+                'remove_reference_image' => 0,
             ];
         })->toArray();
     } else {
@@ -39,6 +54,9 @@
                 'is_required' => 1,
                 'options' => ['Option 1', 'Option 2'],
                 'allowed_file_types' => ['pdf'],
+                'reference_image_path' => '',
+                'reference_image_url' => '',
+                'remove_reference_image' => 0,
             ],
         ];
     }
@@ -148,13 +166,26 @@
         </div>
     </div>
 
-    <div class="col-12 mb-3">
-        <label class="form-label text-dark">Notice / Instructions (Optional)</label>
+    <div class="col-md-6 mb-3">
+        <label class="form-label text-dark">Notice (Scrolling Marquee, Optional)</label>
         <textarea name="description"
-                  rows="2"
+                  rows="3"
                   class="form-control @error('description') is-invalid @enderror"
-                  placeholder="This will be shown at the top of the user application form...">{{ old('description', $service->description ?? '') }}</textarea>
+                  placeholder="Shown as a scrolling notice marquee at the top of the service page...">{{ old('description', $service->description ?? '') }}</textarea>
+        <small class="text-muted">Displayed in the red scrolling Notice ticker.</small>
         @error('description')
+            <div class="invalid-feedback d-block">{{ $message }}</div>
+        @enderror
+    </div>
+
+    <div class="col-md-6 mb-3">
+        <label class="form-label text-dark">Information (Success Alert Box, Optional)</label>
+        <textarea name="information"
+                  rows="3"
+                  class="form-control @error('information') is-invalid @enderror"
+                  placeholder="Shown to users inside a green information box on the service page...">{{ old('information', $service->information ?? '') }}</textarea>
+        <small class="text-muted">Displayed as a static green information box (separate from the Notice marquee).</small>
+        @error('information')
             <div class="invalid-feedback d-block">{{ $message }}</div>
         @enderror
     </div>
@@ -318,6 +349,10 @@
         const labelError = serverErrors[`fields.${errorIdx}.label`] ? serverErrors[`fields.${errorIdx}.label`][0] : '';
         const optionsError = serverErrors[`fields.${errorIdx}.options`] ? serverErrors[`fields.${errorIdx}.options`][0] : '';
         const fileTypesError = serverErrors[`fields.${errorIdx}.allowed_file_types`] ? serverErrors[`fields.${errorIdx}.allowed_file_types`][0] : '';
+        const refImageError = serverErrors[`fields.${errorIdx}.reference_image`] ? serverErrors[`fields.${errorIdx}.reference_image`][0] : '';
+        const existingRefPath = data.reference_image_path || '';
+        const existingRefUrl = data.reference_image_url || '';
+        const removeRefChecked = Boolean(Number(data.remove_reference_image)) ? 'checked' : '';
 
         card.innerHTML = `
             <div class="card-header d-flex flex-wrap justify-content-between align-items-center py-2" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
@@ -393,6 +428,41 @@
                 <div class="image-info-section mt-3 p-2 rounded small" style="background: #ecfeff; border: 1px solid #a5f3fc; color: #0e7490;">
                     <i class="fa fa-image mr-1"></i> Users will see an instant image preview before uploading (JPG, PNG, GIF, WEBP, max 5MB).
                 </div>
+
+                <div class="reference-image-section mt-3 p-3 rounded" style="background: #f8fafc; border: 1px dashed #cbd5e1;">
+                    <label class="form-label text-dark small font-weight-bold mb-1">
+                        <i class="fa fa-info-circle text-info mr-1"></i>Reference Image for Users (Optional, Max 5MB)
+                    </label>
+                    <small class="text-muted d-block mb-2">Upload a sample/example image to help users understand what to enter or upload for this field.</small>
+                    <input type="hidden" name="fields[${idx}][existing_reference_image]" value="${escapeHtml(existingRefPath)}">
+                    <input type="file"
+                           name="fields[${idx}][reference_image]"
+                           class="form-control form-control-sm field-ref-image-input ${refImageError ? 'is-invalid' : ''}"
+                           accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp">
+                    <div class="text-danger small mt-1 field-ref-image-error" style="display: ${refImageError ? 'block' : 'none'};">${escapeHtml(refImageError)}</div>
+                    <div class="mt-2 field-ref-new-preview" style="display: none;">
+                        <div class="small text-success mb-1">New Reference Image Preview:</div>
+                        <img src="" alt="Reference preview" style="max-height: 110px; max-width: 220px; border-radius: 6px; border: 1px solid #cbd5e1; object-fit: contain;">
+                    </div>
+                    ${existingRefUrl ? `
+                        <div class="mt-2 p-2 rounded bg-white border field-ref-existing-wrap">
+                            <div class="d-flex flex-wrap align-items-center" style="gap: 12px;">
+                                <a href="${escapeHtml(existingRefUrl)}" target="_blank" title="View full reference image">
+                                    <img src="${escapeHtml(existingRefUrl)}" alt="Current reference image" style="max-height: 90px; max-width: 180px; border-radius: 6px; border: 1px solid #cbd5e1; object-fit: contain;">
+                                </a>
+                                <div class="form-check mb-0">
+                                    <input class="form-check-input"
+                                           type="checkbox"
+                                           id="remove_ref_${idx}"
+                                           name="fields[${idx}][remove_reference_image]"
+                                           value="1"
+                                           ${removeRefChecked}>
+                                    <label class="form-check-label text-danger small" for="remove_ref_${idx}">Remove reference image</label>
+                                </div>
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
             </div>
         `;
 
@@ -414,6 +484,42 @@
         }
         typeSelect.addEventListener('change', syncTypeVisibility);
         syncTypeVisibility();
+
+        const refInput = card.querySelector('.field-ref-image-input');
+        const refErrorEl = card.querySelector('.field-ref-image-error');
+        const refNewPreviewWrap = card.querySelector('.field-ref-new-preview');
+        const refNewPreviewImg = refNewPreviewWrap ? refNewPreviewWrap.querySelector('img') : null;
+        if (refInput) {
+            refInput.addEventListener('change', function () {
+                if (refErrorEl) {
+                    refErrorEl.style.display = 'none';
+                    refErrorEl.textContent = '';
+                }
+                if (refNewPreviewWrap) {
+                    refNewPreviewWrap.style.display = 'none';
+                }
+                const file = this.files && this.files[0];
+                if (!file) return;
+
+                if (file.size > 5 * 1024 * 1024) {
+                    if (refErrorEl) {
+                        refErrorEl.textContent = 'Reference image must not exceed 5MB.';
+                        refErrorEl.style.display = 'block';
+                    }
+                    this.value = '';
+                    return;
+                }
+
+                if (file.type && file.type.startsWith('image/') && refNewPreviewImg && refNewPreviewWrap) {
+                    const reader = new FileReader();
+                    reader.onload = function (e) {
+                        refNewPreviewImg.src = e.target.result;
+                        refNewPreviewWrap.style.display = 'block';
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+        }
 
         card.querySelector('.remove-field-btn').addEventListener('click', () => {
             if (container.querySelectorAll('.builder-field-card').length <= 1) {

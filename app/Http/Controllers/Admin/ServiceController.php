@@ -42,13 +42,14 @@ class ServiceController extends Controller
 
         $validated = $this->validateServicePayload($request);
         $uploadedIconPath = null;
+        $uploadedFieldImages = [];
 
         try {
             if ($request->hasFile('icon')) {
                 $uploadedIconPath = $request->file('icon')->store('services/icons', 'public');
             }
 
-            $service = DB::transaction(function () use ($validated, $uploadedIconPath) {
+            $service = DB::transaction(function () use ($request, $validated, $uploadedIconPath, &$uploadedFieldImages) {
                 $serviceGroupId = $this->resolveServiceGroupId($validated);
 
                 $attributes = [
@@ -65,6 +66,11 @@ class ServiceController extends Controller
                     'created_by' => auth()->id(),
                 ];
 
+                if (Schema::hasColumn('services', 'information')) {
+                    $infoText = isset($validated['information']) ? trim((string) $validated['information']) : '';
+                    $attributes['information'] = $infoText !== '' ? $validated['information'] : null;
+                }
+
                 if (Schema::hasColumn('services', 'icon_class')) {
                     $attributes['icon_class'] = normalize_fa_icon_class(
                         $validated['icon_class'] ?? null,
@@ -74,7 +80,8 @@ class ServiceController extends Controller
 
                 $service = Service::create($attributes);
 
-                $this->syncFields($service, $validated['fields']);
+                $oldFieldImages = [];
+                $this->syncFields($service, $request, $validated['fields'], $uploadedFieldImages, $oldFieldImages);
 
                 return $service;
             });
@@ -88,6 +95,11 @@ class ServiceController extends Controller
         } catch (\Throwable $e) {
             if ($uploadedIconPath && Storage::disk('public')->exists($uploadedIconPath)) {
                 Storage::disk('public')->delete($uploadedIconPath);
+            }
+            foreach ($uploadedFieldImages as $path) {
+                if (Storage::disk('public')->exists($path)) {
+                    Storage::disk('public')->delete($path);
+                }
             }
 
             throw $e;
@@ -114,6 +126,8 @@ class ServiceController extends Controller
         $validated = $this->validateServicePayload($request);
         $newIconPath = null;
         $oldIconToDelete = null;
+        $uploadedFieldImages = [];
+        $oldFieldImagesToDelete = [];
 
         try {
             if ($request->hasFile('icon')) {
@@ -123,7 +137,7 @@ class ServiceController extends Controller
                 $oldIconToDelete = $service->icon_path;
             }
 
-            DB::transaction(function () use ($service, $validated, $newIconPath, $request) {
+            DB::transaction(function () use ($service, $validated, $newIconPath, $request, &$uploadedFieldImages, &$oldFieldImagesToDelete) {
                 $iconPath = $service->icon_path;
                 if ($newIconPath !== null) {
                     $iconPath = $newIconPath;
@@ -145,6 +159,11 @@ class ServiceController extends Controller
                     'is_active' => $validated['is_active'],
                 ];
 
+                if (Schema::hasColumn('services', 'information')) {
+                    $infoText = isset($validated['information']) ? trim((string) $validated['information']) : '';
+                    $updateAttributes['information'] = $infoText !== '' ? $validated['information'] : null;
+                }
+
                 if (Schema::hasColumn('services', 'icon_class')) {
                     $updateAttributes['icon_class'] = normalize_fa_icon_class(
                         $validated['icon_class'] ?? $service->icon_class,
@@ -154,11 +173,16 @@ class ServiceController extends Controller
 
                 $service->update($updateAttributes);
 
-                $this->syncFields($service, $validated['fields']);
+                $this->syncFields($service, $request, $validated['fields'], $uploadedFieldImages, $oldFieldImagesToDelete);
             });
 
             if ($oldIconToDelete && Storage::disk('public')->exists($oldIconToDelete)) {
                 Storage::disk('public')->delete($oldIconToDelete);
+            }
+            foreach (array_unique(array_filter($oldFieldImagesToDelete)) as $oldImgPath) {
+                if (Storage::disk('public')->exists($oldImgPath)) {
+                    Storage::disk('public')->delete($oldImgPath);
+                }
             }
 
             $editParams = [$service->id];
@@ -172,6 +196,11 @@ class ServiceController extends Controller
         } catch (\Throwable $e) {
             if ($newIconPath && Storage::disk('public')->exists($newIconPath)) {
                 Storage::disk('public')->delete($newIconPath);
+            }
+            foreach ($uploadedFieldImages as $path) {
+                if (Storage::disk('public')->exists($path)) {
+                    Storage::disk('public')->delete($path);
+                }
             }
 
             throw $e;
@@ -353,11 +382,19 @@ class ServiceController extends Controller
         $serviceName = $service->name;
         $iconPath = $service->icon_path;
         $groupId = $service->service_group_id;
+        $fieldReferenceImages = Schema::hasColumn('service_fields', 'reference_image_path')
+            ? $service->fields()->whereNotNull('reference_image_path')->pluck('reference_image_path')->all()
+            : [];
 
         $service->delete();
 
         if ($iconPath && Storage::disk('public')->exists($iconPath)) {
             Storage::disk('public')->delete($iconPath);
+        }
+        foreach (array_unique(array_filter($fieldReferenceImages)) as $refImgPath) {
+            if (Storage::disk('public')->exists($refImgPath)) {
+                Storage::disk('public')->delete($refImgPath);
+            }
         }
 
         $targetRoute = $groupId
@@ -645,6 +682,7 @@ class ServiceController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'tagline' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
+            'information' => ['nullable', 'string', 'max:5000'],
             'notification' => ['nullable', 'string', 'max:5000'],
             'price' => ['required', 'numeric', 'min:0', 'max:9999999.99'],
             'is_active' => ['nullable', 'boolean'],
@@ -661,6 +699,8 @@ class ServiceController extends Controller
             'fields.*.options.*' => ['nullable', 'string', 'max:255'],
             'fields.*.allowed_file_types' => ['nullable', 'array'],
             'fields.*.allowed_file_types.*' => ['nullable', Rule::in(array_keys(ServiceField::FILE_TYPE_SPECS))],
+            'fields.*.reference_image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:5120'],
+            'fields.*.remove_reference_image' => ['nullable', 'boolean'],
         ];
 
         $messages = [
@@ -669,6 +709,9 @@ class ServiceController extends Controller
             'fields.required' => 'Please add at least one form field.',
             'fields.min' => 'Please add at least one form field.',
             'fields.*.label.required' => 'Every form field must have a label.',
+            'fields.*.reference_image.image' => 'Field reference file must be a valid image.',
+            'fields.*.reference_image.mimes' => 'Field reference image must be JPG, PNG, GIF, or WEBP.',
+            'fields.*.reference_image.max' => 'Field reference image must not exceed 5MB.',
         ];
 
         $validator = Validator::make($request->all(), $rules, $messages);
@@ -744,9 +787,15 @@ class ServiceController extends Controller
         return ! empty($validated['service_group_id']) ? (int) $validated['service_group_id'] : null;
     }
 
-    private function syncFields(Service $service, array $submittedFields): void
-    {
+    private function syncFields(
+        Service $service,
+        Request $request,
+        array $submittedFields,
+        array &$uploadedFieldImages = [],
+        array &$oldFieldImagesToDelete = []
+    ): void {
         $existingFields = $service->fields()->get()->keyBy('id');
+        $hasReferenceImageColumn = Schema::hasColumn('service_fields', 'reference_image_path');
         $keptIds = [];
         $usedKeys = [];
 
@@ -756,7 +805,8 @@ class ServiceController extends Controller
             $existingField->update(['field_key' => $tmpKey]);
         }
 
-        foreach (array_values($submittedFields) as $sortOrder => $rawField) {
+        $sortOrder = 0;
+        foreach ($submittedFields as $rawIndex => $rawField) {
             $fieldId = isset($rawField['id']) && $rawField['id'] !== '' ? (int) $rawField['id'] : null;
             $existing = $fieldId ? $existingFields->get($fieldId) : null;
 
@@ -802,6 +852,28 @@ class ServiceController extends Controller
                 'sort_order' => $sortOrder,
             ];
 
+            if ($hasReferenceImageColumn) {
+                $currentRefPath = $existing?->reference_image_path;
+                $removeRef = ! empty($rawField['remove_reference_image']);
+
+                if ($request->hasFile("fields.{$rawIndex}.reference_image")) {
+                    $newRefPath = $request->file("fields.{$rawIndex}.reference_image")
+                        ->store('services/field-references', 'public');
+                    $uploadedFieldImages[] = $newRefPath;
+                    if ($currentRefPath) {
+                        $oldFieldImagesToDelete[] = $currentRefPath;
+                    }
+                    $attributes['reference_image_path'] = $newRefPath;
+                } elseif ($removeRef) {
+                    if ($currentRefPath) {
+                        $oldFieldImagesToDelete[] = $currentRefPath;
+                    }
+                    $attributes['reference_image_path'] = null;
+                } else {
+                    $attributes['reference_image_path'] = $currentRefPath;
+                }
+            }
+
             if ($existing) {
                 // Temporarily ensure no unique constraint collision on field_key if swapping keys
                 $existing->update($attributes);
@@ -809,6 +881,17 @@ class ServiceController extends Controller
             } else {
                 $created = $service->fields()->create($attributes);
                 $keptIds[] = $created->id;
+            }
+
+            $sortOrder++;
+        }
+
+        // Collect reference images from removed fields before deleting them
+        if ($hasReferenceImageColumn) {
+            foreach ($existingFields as $existingField) {
+                if (! in_array($existingField->id, $keptIds, true) && $existingField->reference_image_path) {
+                    $oldFieldImagesToDelete[] = $existingField->reference_image_path;
+                }
             }
         }
 
