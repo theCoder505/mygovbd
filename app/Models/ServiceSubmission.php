@@ -79,6 +79,32 @@ class ServiceSubmission extends Model
     }
 
     /**
+     * Format submitted form data into plain-text "Label: Value" lines for clipboard copy.
+     */
+    public function copyFormDataText(): string
+    {
+        $lines = [];
+
+        foreach ($this->form_data ?? [] as $entry) {
+            $label = $entry['label'] ?? 'Field';
+            $type = $entry['type'] ?? 'text';
+            $val = $entry['value'] ?? null;
+
+            if (in_array($type, ['image', 'file'], true)) {
+                $formattedVal = $val ? service_media_url($val) : '-';
+            } elseif (is_array($val)) {
+                $formattedVal = count($val) ? implode(', ', $val) : '-';
+            } else {
+                $formattedVal = ($val !== null && $val !== '') ? (string) $val : '-';
+            }
+
+            $lines[] = "{$label}: {$formattedVal}";
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
      * Refund the original ordered amount (amount_charged) once to the user's wallet.
      */
     public function refundToUser(): bool

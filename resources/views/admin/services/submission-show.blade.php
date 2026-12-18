@@ -59,35 +59,25 @@
 <div class="row">
     <div class="col-lg-7 mb-4">
         @php
-            $copyLines = [];
-            foreach ($submission->form_data ?? [] as $entry) {
-                $copyLabel = $entry['label'] ?? 'Field';
-                $copyType = $entry['type'] ?? 'text';
-                $copyVal = $entry['value'] ?? null;
-
-                if (in_array($copyType, ['image', 'file'], true)) {
-                    $formattedVal = $copyVal ? service_media_url($copyVal) : '-';
-                } elseif (is_array($copyVal)) {
-                    $formattedVal = count($copyVal) ? implode(', ', $copyVal) : '-';
-                } else {
-                    $formattedVal = ($copyVal !== null && $copyVal !== '') ? (string) $copyVal : '-';
-                }
-
-                $copyLines[] = "{$copyLabel}: {$formattedVal}";
-            }
-            $copyFormDataPayload = implode("\n", $copyLines);
+            $copyFormDataPayload = $submission->copyFormDataText();
         @endphp
         <div class="card shadow-sm border-0 h-100">
-            <div class="card-header d-flex justify-content-between align-items-center">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center" style="gap: 8px;">
                 <h5 class="mb-0 text-dark"><i class="fa fa-file-alt text-primary mr-2"></i>Submitted Form Data</h5>
-                @if (!empty($copyLines))
-                    <button type="button" id="copyFormDataBtn" class="btn btn-sm btn-outline-primary">
-                        <i class="fa fa-copy mr-1"></i> Copy Form Data
-                    </button>
-                @endif
+                <div class="d-flex flex-wrap align-items-center" style="gap: 6px;">
+                    @if ($copyFormDataPayload !== '')
+                        <button type="button" id="copyFormDataBtn" class="btn btn-sm btn-outline-primary">
+                            <i class="fa fa-copy mr-1"></i> Copy Form Data
+                        </button>
+                    @endif
+                    <a href="{{ route('admin.services.submissions.pdf', [$service->id, $submission->id]) }}"
+                       class="btn btn-sm btn-outline-danger">
+                        <i class="fa fa-file-pdf mr-1"></i> Download PDF
+                    </a>
+                </div>
             </div>
             <div class="card-body p-4">
-                @if (!empty($copyLines))
+                @if ($copyFormDataPayload !== '')
                     <textarea id="copyFormDataText" class="sr-only" aria-hidden="true" tabindex="-1" readonly>{{ $copyFormDataPayload }}</textarea>
                 @endif
                 @forelse ($submission->form_data ?? [] as $entry)
@@ -320,55 +310,6 @@
             }
         });
     }
-
-    (function () {
-        const copyBtn = document.getElementById('copyFormDataBtn');
-        const copySource = document.getElementById('copyFormDataText');
-        if (!copyBtn || !copySource) {
-            return;
-        }
-
-        const originalHtml = copyBtn.innerHTML;
-        let resetTimer = null;
-
-        function showCopiedFeedback() {
-            copyBtn.innerHTML = '<i class="fa fa-check mr-1"></i> Copied!';
-            copyBtn.classList.remove('btn-outline-primary');
-            copyBtn.classList.add('btn-success');
-            if (resetTimer) clearTimeout(resetTimer);
-            resetTimer = setTimeout(function () {
-                copyBtn.innerHTML = originalHtml;
-                copyBtn.classList.remove('btn-success');
-                copyBtn.classList.add('btn-outline-primary');
-            }, 2000);
-        }
-
-        function fallbackCopy(text) {
-            const temp = document.createElement('textarea');
-            temp.value = text;
-            temp.setAttribute('readonly', '');
-            temp.style.position = 'fixed';
-            temp.style.left = '-9999px';
-            document.body.appendChild(temp);
-            temp.select();
-            try {
-                document.execCommand('copy');
-                showCopiedFeedback();
-            } finally {
-                document.body.removeChild(temp);
-            }
-        }
-
-        copyBtn.addEventListener('click', function () {
-            const text = copySource.value;
-            if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(text).then(showCopiedFeedback).catch(function () {
-                    fallbackCopy(text);
-                });
-            } else {
-                fallbackCopy(text);
-            }
-        });
-    })();
 </script>
+@include('services._copy-form-data-script')
 @endsection

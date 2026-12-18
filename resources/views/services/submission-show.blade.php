@@ -98,11 +98,28 @@
         </div>
 
         <div class="col-lg-7 mb-4">
+            @php
+                $copyFormDataPayload = $submission->copyFormDataText();
+            @endphp
             <div class="card shadow-sm border-0 h-100">
-                <div class="card-header">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center" style="gap: 8px;">
                     <h5 class="mb-0 text-dark"><i class="fa fa-file-alt text-primary mr-2"></i>Submitted Form Data</h5>
+                    <div class="d-flex flex-wrap align-items-center" style="gap: 6px;">
+                        @if ($copyFormDataPayload !== '')
+                            <button type="button" id="copyFormDataBtn" class="btn btn-sm btn-outline-primary">
+                                <i class="fa fa-copy mr-1"></i> Copy Form Data
+                            </button>
+                        @endif
+                        <a href="{{ route('services.submissions.pdf', [$service->slug, $submission->id]) }}"
+                           class="btn btn-sm btn-outline-danger">
+                            <i class="fa fa-file-pdf mr-1"></i> Download PDF
+                        </a>
+                    </div>
                 </div>
                 <div class="card-body p-4">
+                    @if ($copyFormDataPayload !== '')
+                        <textarea id="copyFormDataText" class="sr-only" aria-hidden="true" tabindex="-1" readonly>{{ $copyFormDataPayload }}</textarea>
+                    @endif
                     @forelse ($submission->form_data ?? [] as $entry)
                         @php
                             $type = $entry['type'] ?? 'text';
@@ -158,4 +175,8 @@
             </div>
         </div>
     </div>
+@endsection
+
+@section('javascript')
+    @include('services._copy-form-data-script')
 @endsection

@@ -140,6 +140,7 @@ Route::group(['middleware' => 'auth'], function () {
 
         Route::get('/{service}/submissions', [\App\Http\Controllers\Admin\ServiceController::class, 'submissions'])->name('submissions');
         Route::patch('/{service}/submissions/bulk-complete', [\App\Http\Controllers\Admin\ServiceController::class, 'bulkCompleteSubmissions'])->name('submissions.bulk-complete');
+        Route::get('/{service}/submissions/{submission}/pdf', [\App\Http\Controllers\Admin\ServiceController::class, 'downloadSubmissionPdf'])->name('submissions.pdf');
         Route::get('/{service}/submissions/{submission}', [\App\Http\Controllers\Admin\ServiceController::class, 'showSubmission'])->name('submissions.show');
         Route::put('/{service}/submissions/{submission}', [\App\Http\Controllers\Admin\ServiceController::class, 'updateSubmission'])->name('submissions.update');
         Route::patch('/{service}/submissions/{submission}/cancel', [\App\Http\Controllers\Admin\ServiceController::class, 'cancelSubmission'])->name('submissions.cancel');
@@ -170,6 +171,7 @@ Route::group(['middleware' => 'auth'], function () {
     Route::get('/service-media/{path}', [\App\Http\Controllers\UserServiceController::class, 'media'])
         ->where('path', '.*')
         ->name('service.media');
+    Route::get('/services/{service:slug}/submissions/{submission}/pdf', [\App\Http\Controllers\UserServiceController::class, 'downloadSubmissionPdf'])->name('services.submissions.pdf');
     Route::get('/services/{service:slug}/submissions/{submission}', [\App\Http\Controllers\UserServiceController::class, 'showSubmission'])->name('services.submissions.show');
     Route::get('/services/{service:slug}', [\App\Http\Controllers\UserServiceController::class, 'show'])->name('services.show');
     Route::post('/services/{service:slug}', [\App\Http\Controllers\UserServiceController::class, 'submit'])->name('services.submit');

@@ -9,6 +9,7 @@ use App\Models\ServiceSubmission;
 use App\Models\User;
 use App\Notifications\ServiceSubmissionAcceptedNotification;
 use App\Notifications\ServiceSubmittedNotification;
+use App\Services\ServiceSubmissionPdfGenerator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -50,6 +51,14 @@ class UserServiceController extends Controller
         $submission->load(['service', 'reviewer']);
 
         return view('services.submission-show', compact('service', 'submission'));
+    }
+
+    public function downloadSubmissionPdf(Service $service, ServiceSubmission $submission, ServiceSubmissionPdfGenerator $pdfGenerator)
+    {
+        abort_unless($submission->service_id === $service->id, 404);
+        abort_unless((int) $submission->user_id === (int) auth()->id() || (int) auth()->user()->role === 1, 403);
+
+        return $pdfGenerator->download($service, $submission);
     }
 
     public function submit(Request $request, Service $service)

@@ -9,6 +9,7 @@ use App\Models\ServiceGroup;
 use App\Models\ServiceSubmission;
 use App\Notifications\ServiceSubmissionAcceptedNotification;
 use App\Notifications\ServiceSubmittedNotification;
+use App\Services\ServiceSubmissionPdfGenerator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -439,6 +440,14 @@ class ServiceController extends Controller
             'submission' => $submission,
             'statuses' => ServiceSubmission::STATUSES,
         ]);
+    }
+
+    public function downloadSubmissionPdf(Service $service, ServiceSubmission $submission, ServiceSubmissionPdfGenerator $pdfGenerator)
+    {
+        $this->ensureAdmin();
+        abort_unless($submission->service_id === $service->id, 404);
+
+        return $pdfGenerator->download($service, $submission);
     }
 
     public function bulkCompleteSubmissions(Request $request, Service $service)
