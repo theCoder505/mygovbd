@@ -171,14 +171,15 @@ Route::group(['middleware' => 'auth'], function () {
     });
 
     // Dynamic Services (User)
-    Route::get('/service-media/{path}', [\App\Http\Controllers\UserServiceController::class, 'media'])
-        ->where('path', '.*')
-        ->name('service.media');
     Route::get('/services/{service:slug}/submissions/{submission}/pdf', [\App\Http\Controllers\UserServiceController::class, 'downloadSubmissionPdf'])->name('services.submissions.pdf');
     Route::get('/services/{service:slug}/submissions/{submission}', [\App\Http\Controllers\UserServiceController::class, 'showSubmission'])->name('services.submissions.show');
     Route::get('/services/{service:slug}', [\App\Http\Controllers\UserServiceController::class, 'show'])->name('services.show');
     Route::post('/services/{service:slug}', [\App\Http\Controllers\UserServiceController::class, 'submit'])->name('services.submit');
 });
+
+Route::get('/service-media/{path}', [\App\Http\Controllers\UserServiceController::class, 'media'])
+    ->where('path', '.*')
+    ->name('service.media');
 
 Route::get('help', [ConversationController::class, 'index'])->name('conversation.index');
 Route::post('help', [ConversationController::class, 'store'])->name('conversation.store');

@@ -294,39 +294,6 @@ class UserServiceController extends Controller
             abort(404);
         }
 
-        if ($isSubmissionAsset && (int) auth()->user()->role !== 1) {
-            $ownsFile = ServiceSubmission::where('user_id', auth()->id())
-                ->where('result_file_path', $cleanPath)
-                ->exists();
-
-            if (! $ownsFile) {
-                $userSubmissions = ServiceSubmission::where('user_id', auth()->id())
-                    ->whereNotNull('form_data')
-                    ->get(['id', 'form_data']);
-
-                foreach ($userSubmissions as $sub) {
-                    foreach (($sub->form_data ?? []) as $entry) {
-                        $val = $entry['value'] ?? null;
-                        if (! is_string($val) || $val === '') {
-                            continue;
-                        }
-                        $normalizedVal = ltrim(str_replace('\\', '/', $val), '/');
-                        if (str_starts_with($normalizedVal, 'storage/')) {
-                            $normalizedVal = substr($normalizedVal, strlen('storage/'));
-                        } elseif (str_starts_with($normalizedVal, 'public/')) {
-                            $normalizedVal = substr($normalizedVal, strlen('public/'));
-                        }
-                        if ($normalizedVal === $cleanPath) {
-                            $ownsFile = true;
-                            break 2;
-                        }
-                    }
-                }
-            }
-
-            abort_unless($ownsFile, 403);
-        }
-
         if (Storage::disk('public')->exists($cleanPath)) {
             return Storage::disk('public')->response($cleanPath);
         }
